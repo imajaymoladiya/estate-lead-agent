@@ -1,3 +1,152 @@
 # estate-lead-agent
 
-Lead qualification chatbot for a fictional UK estate agency. The code is on the `feature/lead-qualification-chatbot` branch.
+An AI agent that chats with visitors of **Ashcombe & Rowe Estates** (a fictional UK estate agency), qualifies them as buyers or sellers, and hands qualified leads to the sales team.
+
+**The main idea: the LLM understands language, and Python makes every decision.** The LLM never decides who qualifies, so nobody can talk it out of the rules.
+
+Developed and tested with **Groq** and **`openai/gpt-oss-120b`**, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as fallbacks. OpenAI, Gemini, OpenRouter, Cerebras, Mistral and Ollama can be selected through `.env`, but I have not run those.
+
+## Setup
+
+Python 3.11 or newer (developed on 3.13).
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env            # macOS/Linux: cp .env.example .env
+```
+
+Put your key in `.env`:
+
+| Variable | Example | Needed |
+|---|---|---|
+| `LLM_PROVIDER` | `groq`, `openai`, `gemini` | Yes |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Yes |
+| `LLM_API_KEY` | your key | Yes |
+| `LLM_BASE_URL` | custom endpoint | No |
+| `LLM_FALLBACK_MODEL` | comma-separated models of the same provider | No |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | `local`, `sentence-transformers/all-MiniLM-L6-v2` | No |
+| `EMBEDDING_API_KEY` | only for `openai` or `gemini` embeddings | No |
+
+The first start downloads the local embedding model (79 MB) once.
+
+## Run
+
+```bash
+python cli.py                                 # chat in the terminal
+
+uvicorn api:app                               # API on http://127.0.0.1:8000/docs
+streamlit run streamlit_app.py                # web chat (second terminal)
+
+docker compose up --build                     # API and web chat together
+
+pytest                                        # offline tests, no key needed
+python evals/run_evals.py                     # scripted conversations with the real LLM
+```
+
+Qualified leads are stored in `var/leads.sqlite`.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    V[Visitor message] --> M[Mask phone and email]
+    M --> U["understand<br/>simple answers: Python<br/>everything else: LLM"]
+    U --> P["update<br/>validate and store"]
+    P -->|side question or off-topic| S["assist<br/>LLM agent with tools"]
+    P --> R{next lane}
+    S --> R
+    R --> O[opening]
+    R --> A[A new-build]
+    R --> B[B resale]
+    R --> C[C specific property]
+    R --> D[D seller]
+    O & A & B & C & D --> E[E contact details]
+    E --> L[(leads)]
+    S -.-> F[(Chroma: FAQs)]
+    S -.-> CSV[(properties)]
+    A & B & C -.-> CSV
+    D -.-> SC[(seller coverage)]
+```
+
+| File | Job |
+|---|---|
+| `graph.py` | The flowchart as a LangGraph state machine |
+| `rules.py` | Qualification rules (A2 to A6, B3 to B5, D2) |
+| `understanding.py` | Message to structured fields |
+| `assistant.py` | Side-question agent and its tools |
+| `faq.py`, `data.py` | FAQ search, property and postcode lookups |
+| `parsing.py` | Budgets, postcodes, phones, emails, masking |
+| `messages.py` | All fixed wording |
+| `chat.py` | Sessions, privacy, logging |
+
+**How a flow resumes after a side question.** The state stores what is known, not only a position in a script. After every message the graph works out the first missing detail and asks for it. A side question adds nothing, so the same question is asked again. The same mechanism handles changed minds and details given early.
+
+## Which lookup for which data
+
+| Data | Approach | Why |
+|---|---|---|
+| `faq.csv` | RAG: MiniLM embeddings in Chroma, cosine similarity, minimum score 0.35 | Visitors phrase questions in many ways, so meaning matters |
+| Postcode, price, status | Exact filters in Python | One wrong character is a different place. Similarity search would be wrong here |
+| Property names | Exact name, then all words, then fuzzy match (RapidFuzz) | Tolerates typos, but numbers must match: "Flat 6" is never "Flat 8" |
+| `seller_coverage.csv` | Set lookup | A yes/no question. Only 35 of its 100 postcodes also have listings, so the files are not interchangeable |
+
+## Design decisions and trade-offs
+
+- **Fixed wording for the flow, LLM wording for side questions.** The brief asks for the flow "to the letter", so its questions and closings are constants. This is less chatty, but always correct.
+- **Two agentic steps, not one free agent.** The reader fills a schema through a tool call. The side-question agent chooses between `search_faq` and `lookup_property`. A single free agent would be more flexible but could skip a check.
+- **Answers are checked against their source.** If a generated answer contains any figure that is not in the tool results, it is discarded. The matching FAQ is quoted instead, or the office number is given.
+- **Values must have been typed.** A postcode, budget or name from the LLM is ignored if it is not in the visitor's message.
+- **Few LLM calls.** Clear answers ("no", "£1.5m", "SW3 3RB") are read by Python. This is faster and saves quota: Groq's free tier allowed my account 100 requests a day per model.
+- **ONNX instead of PyTorch** for the same MiniLM model, for a much smaller install. PyTorch was also blocked by Windows Smart App Control on my machine, which is why `rpds-py` is pinned too.
+
+## Assumptions
+
+- **Name first, then lane C.** If the first message names a property, the bot asks the name (as in the flowchart), then goes straight to that property without the questions in between.
+- **Details given early are not asked again**, following the "skip if already named" note at C1.
+- **Closed chats can continue.** After M1, M2 or M3 a visitor may give a different budget or postcode, and the checks run again. The lead then records the earlier outcome for the sales team.
+- **A range counts as its upper figure.** Budgets in other currencies are asked for again in pounds.
+- **Resale visitors who don't know their budget** may continue, because it is only recorded.
+- **Several properties with the same name** are listed by address without price or status. This identifies a home; it doesn't offer one.
+- **"Anything else?" → yes** keeps name, phone, email and budget. The postcode is asked again, because a new search usually means a new place.
+- **Matches are sorted by price**, lowest first.
+
+## Production hardening
+
+| Risk | Handled now | With more time |
+|---|---|---|
+| Prompt injection | Rules in Python, fixed wording, off-topic messages can't change any detail | Dedicated guard model, regular red-team tests |
+| Invented answers | Tools required, figures checked against the source, minimum search score | Check wording as well as figures |
+| Personal data | Phone and email are stored only after qualifying, and are masked before the LLM, session memory and logs | Encryption, automatic deletion after a set time, consent record |
+| Data deletion requests | `DELETE /sessions/{id}` erases a conversation | Deleting leads as well, with an audit trail |
+| Provider outage or rate limit | Fallback models, then keyword rules, so the flow still works without an LLM | A second provider, alerts |
+| Abuse and cost | Message length limit, 30 requests a minute per address, token log per turn | Shared limiter (Redis), CAPTCHA, daily budget |
+| Fake contact details | Format checks | One-time code by SMS or email |
+| Duplicate or lost leads | One row per journey, safe to retry | CRM integration with a retry queue |
+| Out-of-date listings | None: CSVs load at startup | Live feed, availability re-checked before the call-back |
+| Unfair treatment | Only budget, postcode and availability decide | Review of rejected leads by area |
+| Visitors who need a person | Office number in every closing and unknown answer | Live handover |
+
+**Observability:** each turn adds a line to `var/turns.jsonl` with latency, model, tokens and cost, without message text. Setting the `LANGSMITH_*` variables turns on full tracing.
+
+## Testing
+
+`pytest` covers parsing, every qualification rule, all lanes, side questions at every step, privacy, provider failures and the API. The LLM is replaced by scripted readings, so the tests are free and repeatable.
+
+`evals/run_evals.py` holds 15 scripted conversations with the real LLM.
+
+**Results.** In the last full round, 11 of 15 passed (`gpt-oss-120b` 3 of 5, `gpt-oss-20b` 8 of 10). After fixes, the four failures passed when rerun on `gpt-oss-20b`. The free daily quota ran out before I could run all 15 again on one model with the final code, so treat this as evidence for each path, not as a 100% score. LLM output also varies between runs.
+
+What the live runs changed: a Python fallback for empty readings, greetings no longer taken as names, and property names recognised even when the LLM misses them.
+
+Sample conversations are in [`transcripts/`](transcripts/). A good first one is [new-build buyer with FAQ questions mid-flow](transcripts/lane_a_new_build_with_faq.md).
+
+## Known limitations
+
+- The figure check can't catch an invented statement that contains no figures.
+- Names are not masked before they reach the LLM provider.
+- Sessions use SQLite and in-memory locks, so run one API worker. Postgres would remove this limit.
+- The API has no login. It relies on unguessable session ids.
+- English and full UK postcodes only. There is no search by area, such as "anything in Chelsea".
+- The Docker files are untested, because Docker isn't available on my machine.

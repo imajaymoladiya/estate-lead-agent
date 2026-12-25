@@ -1,0 +1,93 @@
+"""The parts around the LLM: provider failures and the checks on generated answers."""
+import pytest
+from langchain_core.messages import AIMessage
+
+from estate_lead_agent.assistant import SideQuestionAgent, is_grounded
+from estate_lead_agent.faq import FaqHit
+from estate_lead_agent.messages import NOT_IN_DATA, Step
+from estate_lead_agent.understanding import Reader, Understanding
+
+FEE = "Our standard sole-agency fee is 1.5% of the agreed sale price plus VAT."
+
+
+class FakeFaq:
+    def __init__(self, score=0.8):
+        self.score = score
+
+    def search(self, query, k=4):
+        return [FaqHit("What are your selling fees?", FEE, self.score)] if self.score else []
+
+
+class FakeModel:
+    """Replays replies in order. An exception in the list is raised."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+
+    def bind_tools(self, tools):
+        return self
+
+    def with_structured_output(self, *args, **kwargs):
+        return self
+
+    def invoke(self, messages):
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def call(name="search_faq", **args):
+    return AIMessage("", tool_calls=[{"name": name, "args": args or {"query": "fees"}, "id": "1"}])
+
+
+def ask(properties, *replies, score=0.8):
+    return SideQuestionAgent([FakeModel(*replies)], FakeFaq(score), properties).answer("What are your fees?", [])
+
+
+def test_grounded_answer_is_used(properties):
+    assert ask(properties, call(), AIMessage("We charge 1.5% plus VAT.")) == "We charge 1.5% plus VAT."
+
+
+def test_invented_figures_are_replaced_by_the_faq_text(properties):
+    assert ask(properties, call(), AIMessage("We charge just 1% plus VAT.")) == FEE
+
+
+def test_an_answer_without_tools_is_not_trusted(properties):
+    assert ask(properties, AIMessage("We charge nothing at all!")) == FEE
+
+
+@pytest.mark.parametrize("replies, score", [
+    ([call()], 0), ([call(), AIMessage("NOT_IN_DATA")], 0.8),
+    ([call("lookup_property", name_or_address="Hogwarts Castle")], 0.8), ([RuntimeError("rate limit")], 0.4),
+])
+def test_unknown_answers_give_the_office_number(properties, replies, score):
+    assert ask(properties, *replies, score=score) == NOT_IN_DATA
+
+
+def test_property_tool(properties):
+    reply = ask(properties, call("lookup_property", name_or_address="Willow Cottage"),
+                AIMessage("Willow Cottage is priced at £6,960,000."))
+    assert "£6,960,000" in reply
+
+
+def test_provider_failure_falls_back_to_the_faq_text(properties):
+    assert ask(properties, RuntimeError("rate limit")) == FEE
+
+
+@pytest.mark.parametrize("answer, ok", [
+    ("Call 020 7946 0430.", True), ("Call 020 7946 0431.", False), ("Open 9:30 am to 4:30 pm.", True),
+    ("Open until 5:30 pm.", False), ("It is £1,230,000.", True), ("It is £1.23 million.", False),
+])
+def test_grounding(answer, ok):
+    assert is_grounded(answer, "Phone 020 7946 0430. Hours 9:30 am - 4:30 pm. Price: £1,230,000.") is ok
+
+
+def test_reader_uses_keyword_rules_when_the_model_returns_nothing():
+    reader = Reader([FakeModel(Understanding())])
+    assert reader.read("forget that, I'd rather sell my place", Step.BUDGET, []).intent == "sell"
+
+
+def test_reader_uses_keyword_rules_when_every_model_fails():
+    reader = Reader([FakeModel(RuntimeError("down")), FakeModel(RuntimeError("down"))])
+    assert reader.read("I would like to sell my house", Step.HOME, []).intent == "sell"

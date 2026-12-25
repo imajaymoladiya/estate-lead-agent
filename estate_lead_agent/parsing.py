@@ -1,0 +1,92 @@
+"""Turn free text into validated values. Plain Python, no LLM."""
+import re
+
+_POSTCODE = r"([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[ABD-HJLNP-UW-Z]{2})"
+_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
+_PHONE = re.compile(r"(?<![\w£$€.,])(?:\+|00|\(?0)[\d\s().\-]{7,20}\d(?!\w)")
+
+_UNITS = {"k": 1_000, "thousand": 1_000, "grand": 1_000, "m": 1_000_000, "mn": 1_000_000,
+          "mil": 1_000_000, "mill": 1_000_000, "million": 1_000_000, "millions": 1_000_000}
+_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+          "eight": 8, "nine": 9, "ten": 10}
+_WORD_DIGITS = "|".join(w for w in _WORDS if w != "a")
+_AMOUNT = re.compile(
+    r"(?<![\w.])(\d+(?:\.\d+)?)\s*(k|thousand|grand|millions?|mill?|mn|m)?(?![a-z\d])"
+)
+MIN_BUDGET = 10_000  # smaller figures such as "900" are ambiguous, so we ask again
+
+
+def parse_postcode(text: str) -> str | None:
+    """Return the last full UK postcode in the text, formatted like 'GU5 7AQ'."""
+    found = re.findall(rf"(?<![A-Z\d]){_POSTCODE}(?![A-Z\d])", (text or "").upper())
+    return " ".join(found[-1]) if found else None
+
+
+def parse_budget(text: str) -> int | None:
+    """Return a budget in pounds. For a range, return the upper figure."""
+    t = (text or "").lower()
+    if re.search(r"[$€]|\b(dollars?|usd|euros?|eur)\b|^\s*(minus|-)\s*£?\d", t):
+        return None
+    t = re.sub(r"£|\bgbp\b|\bpounds?\b", " ", t)
+    t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
+    t = re.sub(r"\b\d{1,3}(?:\.\d{3}){2,}\b", lambda m: m[0].replace(".", ""), t)
+    t = re.sub(rf"\b(?:{_WORD_DIGITS})\b", lambda m: str(_WORDS[m[0]]), t)
+    t = re.sub(r"\ba(?= (?:million|mil)\b)", "1", t)
+    t = re.sub(r"(\d+) and a half (?=million|mil)", r"\1.5 ", t)
+    t = re.sub(r"(\d+) million and a half", r"\1.5 million", t)
+    t = re.sub(r"(?<=\d) point (?=\d)", ".", t)
+    t = re.sub(r"\b(?:a )?half (?:a |1 )?(?:million|mil)\b", "0.5 million", t)
+
+    amounts = [(float(n), _UNITS.get(unit)) for n, unit in _AMOUNT.findall(t)]
+    if not amounts:
+        return None
+    # In "1 to 1.5m" the unit belongs to both figures.
+    shared = next((unit for _, unit in reversed(amounts) if unit), None)
+    values = [n * (unit or (shared if shared and n < 1_000 else 1)) for n, unit in amounts]
+    best = round(max(values))
+    return best if best >= MIN_BUDGET else None
+
+
+def parse_phone(text: str) -> str | None:
+    """Accept UK numbers (0… or +44…) and international numbers starting with +."""
+    match = _PHONE.search(text or "")
+    if not match:
+        return None
+    raw = match[0]
+    digits = re.sub(r"\D", "", raw)
+    if raw.startswith("00"):
+        raw, digits = "+", digits[2:]
+    if raw.startswith("+"):
+        if digits.startswith("44"):
+            digits = "0" + digits[2:].lstrip("0")
+        elif 8 <= len(digits) <= 15 and len(set(digits)) > 2:
+            return "+" + digits
+        else:
+            return None
+    is_uk = re.fullmatch(r"0[12378]\d{8,9}", digits)
+    return digits if is_uk and len(set(digits)) > 2 else None
+
+
+def parse_email(text: str) -> str | None:
+    match = _EMAIL.search(text or "")
+    if not match or ".." in match[0] or match[0].startswith("."):
+        return None
+    email = match[0].lower()
+    return email if re.fullmatch(r"[a-z]{2,}", email.rsplit(".", 1)[1]) else None
+
+
+_NOT_NAMES = {"hello", "hi", "hey", "hiya", "good morning", "good afternoon", "good evening", "visitor", "unknown",
+              "none", "yes", "no", "thanks"}
+
+
+def clean_name(text: str | None) -> str | None:
+    name = re.sub(r"\s+", " ", (text or "").strip(" .,!\"'"))
+    if not re.fullmatch(r"[^\W\d_][^\W\d_'’. \-]*(?:[ '’.\-]+[^\W\d_]+)*\.?", name) or len(name) > 40 \
+            or name.lower() in _NOT_NAMES:
+        return None
+    return name.title() if name.islower() or (name.isupper() and len(name) > 3) else name
+
+
+def mask_contacts(text: str) -> str:
+    """Hide emails and phone numbers before text reaches the LLM, memory or logs."""
+    return _PHONE.sub("[PHONE]", _EMAIL.sub("[EMAIL]", text))
