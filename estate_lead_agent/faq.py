@@ -73,7 +73,7 @@ class FaqStore:
                 metadatas=[{"question": r["question"], "answer": r["answer"]} for r in rows],
             )
 
-    def search(self, query: str, k: int = 4) -> list[FaqHit]:
+    def search(self, query: str, k: int = 6) -> list[FaqHit]:
         result = self._collection.query(
             query_embeddings=[self._embeddings.embed_query(query)], n_results=k, include=["metadatas", "distances"]
         )

@@ -87,7 +87,7 @@ flowchart TD
 
 | Data | Approach | Why |
 |---|---|---|
-| `faq.csv` | RAG: MiniLM embeddings in Chroma, cosine similarity, minimum score 0.35 | Visitors phrase questions in many ways, so meaning matters |
+| `faq.csv` | RAG: MiniLM embeddings in Chroma, cosine similarity, top 6, minimum score 0.15 | Visitors phrase questions in many ways, so meaning matters. The cut-off is low because correct answers can score 0.18; the LLM then rejects irrelevant results |
 | Postcode, price, status | Exact filters in Python | One wrong character is a different place. Similarity search would be wrong here |
 | Property names | Exact name, then all words, then fuzzy match (RapidFuzz) | Tolerates typos, but numbers must match: "Flat 6" is never "Flat 8" |
 | `seller_coverage.csv` | Set lookup | A yes/no question. Only 35 of its 100 postcodes also have listings, so the files are not interchangeable |

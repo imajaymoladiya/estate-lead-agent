@@ -38,7 +38,7 @@ def load_settings() -> Settings:
         embedding_provider=env("EMBEDDING_PROVIDER", "local").strip().lower(),
         embedding_model=env("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2").strip(),
         embedding_api_key=env("EMBEDDING_API_KEY", "").strip(),
-        faq_min_score=float(env("FAQ_MIN_SCORE") or 0.35),
+        faq_min_score=float(env("FAQ_MIN_SCORE") or 0.15),
         price_input_per_m=float(env("LLM_PRICE_INPUT_PER_M") or 0),
         price_output_per_m=float(env("LLM_PRICE_OUTPUT_PER_M") or 0),
         data_dir=Path(env("DATA_DIR") or ROOT / "data"),
