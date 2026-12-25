@@ -31,6 +31,8 @@ Put your key in `.env`:
 
 The first start downloads the local embedding model (79 MB) once.
 
+The key and model name are checked at startup, without using LLM quota. If either is wrong, the bot stops with a clear message instead of running on its weaker backup rules.
+
 ## Run
 
 ```bash
@@ -127,7 +129,7 @@ transcripts/            sample conversations
 - **Resale visitors who don't know their budget** may continue, because it is only recorded.
 - **Several properties with the same name** are listed by address without price or status. This identifies a home; it doesn't offer one.
 - **"Anything else?" → yes** keeps name, phone, email and budget. The postcode is asked again, because a new search usually means a new place.
-- **Wishes such as "3 bedrooms" or "bungalow"** are recorded for the sales team. They don't filter matches, because the flowchart has no such step.
+- **Wishes such as "3 bedrooms" or "bungalow"** are recorded for the sales team. They don't filter matches, because the flowchart has no such step. The bot adds one short line, "I've noted that for our team", which is not in the flowchart.
 - **"A new home" is not assumed to mean new-build**, so the bot still asks.
 - **An area instead of a postcode** ("somewhere in Chelsea") gets up to five postcodes that would qualify. The check itself still needs a full postcode.
 - **Matches are sorted by price**, lowest first.
