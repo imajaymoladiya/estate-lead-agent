@@ -78,6 +78,14 @@ class PropertyStore:
         return [p for p in self.all if p.available
                 and words & {p.town.lower(), p.branch.lower(), p.postcode.split()[0].lower()}]
 
+    def districts(self) -> str:
+        """Postcode districts with homes available now, by branch area."""
+        areas: dict[str, set[str]] = {}
+        for p in self.all:
+            if p.available:
+                areas.setdefault(p.branch, set()).add(p.postcode.split()[0])
+        return "; ".join(f"{area}: {', '.join(sorted(codes))}" for area, codes in sorted(areas.items()))
+
     def summary(self) -> str:
         """One sentence about current stock, used when no LLM is available."""
         parts = []

@@ -70,8 +70,11 @@ class SideQuestionAgent:
             return properties.overview()
 
         @tool
-        def postcodes_in_area(area: str) -> str:
-            """Postcodes with homes available now in a town, branch area or district, such as Oxford, Chelsea or SW10."""
+        def postcodes_in_area(area: str = "") -> str:
+            """Postcodes with homes available now in a town, branch area or district, such as Oxford, Chelsea or SW10.
+            Leave area empty for an overview of all postcode districts."""
+            if not area.strip():
+                return f"Districts with homes for sale. {properties.districts()}"
             homes = properties.in_area(area)
             return "\n".join(
                 f"{category.replace('_', '-')}: {', '.join(sorted({p.postcode for p in homes if p.listing_category == category}))}"
@@ -120,6 +123,8 @@ class SideQuestionAgent:
         """Quote the best FAQ word for word, but only when it is clearly the right one."""
         if _ASKS_ABOUT_STOCK.search(question):
             return self._properties.summary()
+        if re.search(r"\b(which|what|list|all)\b.*\bpost ?codes\b", question, re.I):
+            return f"We currently have homes for sale in these postcode districts. {self._properties.districts()}."
         if _ASKS_FOR_PERSON.search(question):
             question = "Can I speak to a human?"
         hits = self._faq.search(question, k=2)

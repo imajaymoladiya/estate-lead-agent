@@ -96,6 +96,12 @@ def test_a_close_race_between_faqs_is_not_quoted(properties, best, second, quote
     assert reply == ("A" if quoted else NOT_IN_DATA)
 
 
+def test_which_postcodes_question(properties):
+    reply = SideQuestionAgent([], FakeFaq(0), properties).answer("which postcodes you have?", [])
+    assert "Chelsea: SW10, SW3, SW7" in reply and "Oxford: OX1" in reply
+    assert "SW10" in ask(properties, call("postcodes_in_area", area=""), AIMessage("We have homes in SW10 and OX1."))
+
+
 def test_a_vague_no_answer_becomes_the_office_number(properties):
     vague = "The available information does not specify the types of properties currently listed."
     assert ask(properties, call(), AIMessage(vague)) == NOT_IN_DATA
