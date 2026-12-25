@@ -10,7 +10,8 @@ from estate_lead_agent.parsing import (clean_name, clean_wish, is_filler, is_wis
     ("half a million", 500_000), ("one and a half million", 1_500_000), ("one point two million", 1_200_000),
     ("1 to 1.5m", 1_500_000), ("£900k - £1.1m", 1_100_000), ("between 800,000 and 1,000,000", 1_000_000),
     ("999,999", 999_999), ("1000000", 1_000_000), ("£1.5m+", 1_500_000), ("750 thousand", 750_000),
-    ("900", None), ("5 lakh pounds", 500_000), ("£1 crore", 10_000_000), ("1 crore", None), ("₹5000000", None),
+    ("900", None), ("three quarters of a million", 750_000), ("a quarter of a million", 250_000),
+    ("5 lakh pounds", 500_000), ("£1 crore", 10_000_000), ("1 crore", None), ("₹5000000", None),
     ("50 lakh rupees", None), ("$2m", None), ("2m euros", None), ("-£5m", None), ("lots", None), ("", None),
 ])
 def test_budget(text, expected):

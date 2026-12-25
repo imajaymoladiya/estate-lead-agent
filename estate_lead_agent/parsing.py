@@ -33,6 +33,8 @@ def parse_budget(text: str) -> int | None:
     t = re.sub(r"£|\bgbp\b|\bpounds?\b", " ", t)
     t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
     t = re.sub(r"\b\d{1,3}(?:\.\d{3}){2,}\b", lambda m: m[0].replace(".", ""), t)
+    t = re.sub(r"\b(?:three|3)[- ]quarters? of a (?=million|mil\b)", "0.75 ", t)
+    t = re.sub(r"\b(?:a )?quarter of a (?=million|mil\b)", "0.25 ", t)
     t = re.sub(rf"\b(?:{_WORD_DIGITS})\b", lambda m: str(_WORDS[m[0]]), t)
     t = re.sub(r"\ba(?= (?:million|mil)\b)", "1", t)
     t = re.sub(r"(\d+) and a half (?=million|mil)", r"\1.5 ", t)
