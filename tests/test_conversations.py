@@ -1,7 +1,7 @@
 """Whole conversations through the real graph, with the LLM scripted."""
 import pytest
 
-from estate_lead_agent.messages import CLOSINGS, GOODBYE, OFF_TOPIC, OFFICE_NUMBER, QUESTIONS, WISH_NOTED, Step
+from estate_lead_agent.messages import BUY_AND_SELL, CLOSINGS, GOODBYE, OFF_TOPIC, OFFICE_NUMBER, QUESTIONS, WISH_NOTED, Step
 
 Q = QUESTIONS
 
@@ -247,6 +247,14 @@ def test_asking_why_contact_details_are_needed(buyer):
         buyer.say(answer)
     reply = buyer.say("why do you need my phone?")
     assert "respond to your enquiry" in reply and reply.endswith(Q[Step.PHONE])
+
+
+@pytest.mark.parametrize("message", ["both", "I want to buy and sell"])
+def test_buying_and_selling_lets_the_visitor_choose(chat, message):
+    chat.say("Hello")
+    chat.say("Sam")
+    assert chat.say(message, intent="sell") == BUY_AND_SELL
+    assert chat.say("sell") == Q[Step.SELLER_POSTCODE]
 
 
 def test_wanting_a_house_is_not_a_wish(chat):

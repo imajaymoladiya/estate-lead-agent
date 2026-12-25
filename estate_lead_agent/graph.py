@@ -106,6 +106,11 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         lines = "\n".join(f"- {p.property_name}: {p.beds}, {p.price}" for p in matches)
         return f"{with_name(state, 'Good news')}! We have {'this home' if len(matches) == 1 else 'these homes'} available:\n{lines}"
 
+    def wants_both(state: ChatState) -> bool:
+        return state["step"] in (Step.HOME, Step.NAME, Step.BUY_OR_SELL) and bool(re.search(
+            r"^\W*both\b|\bbuy(ing)? and (also )?sell(ing)?\b|\bsell(ing)? and (also )?buy(ing)?\b",
+            state["message"], re.I))
+
     # ---------- reading the message ----------
 
     def understand(state: ChatState) -> dict:
@@ -130,6 +135,8 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             u.wish = u.wish or state["message"]
         if is_wish(u.property_query) or is_filler(u.property_query):
             u.property_query = None
+        if wants_both(state):
+            u.intent = None  # let the visitor choose which journey comes first
         return {"read": u.model_dump(), "replies": [], "failed_step": None, "done": False}
 
     def update(state: ChatState) -> dict:
@@ -266,7 +273,7 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         if state["name"] and state["step"] == Step.NAME:
             state = {**state, "replies": say(state, f"Thanks, {state['name']}.")}
         if not state["intent"]:
-            return ask(state, Step.BUY_OR_SELL)
+            return ask(state, Step.BUY_OR_SELL, msg.BUY_AND_SELL if wants_both(state) else None)
         if state["specific"] is None:
             return ask(state, Step.SPECIFIC)
         return ask(state, Step.NEW_OR_RESALE)

@@ -62,6 +62,7 @@ RETRIES = {
     Step.ANYTHING_ELSE: "Is there anything else I can help you with?",
 }
 
+BUY_AND_SELL = "We can help with both, one at a time. Would you like to start with buying or selling?"
 CONTACT_REASON = (
     "We only use your details to respond to your enquiry, and our team needs them "
     f"to call you back. If you'd rather call us, the office number is {OFFICE_NUMBER}."
