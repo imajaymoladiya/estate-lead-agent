@@ -6,18 +6,28 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 
-from .data import PropertyStore
+from .data import NEW_BUILD, RESALE, PropertyStore
 from .faq import FaqStore
 from .messages import NOT_IN_DATA, OFFICE_NUMBER
 
 log = logging.getLogger(__name__)
 _MAX_ROUNDS = 3
-_QUOTE_MIN_SCORE = 0.7  # strict: "charge to sell" scores 0.63 against the buyer fee question
+# When quoting without an LLM, the best FAQ must be a strong match or clearly ahead of the next one.
+# "How much do you charge to sell?" scores 0.63 against the *buyer* fee, but only 0.06 ahead.
+_QUOTE_MIN_SCORE, _QUOTE_CLEAR_SCORE, _QUOTE_MIN_GAP = 0.7, 0.5, 0.18
+_ASKS_FOR_PERSON = re.compile(r"\b(human|real person|(speak|talk) (to|with) (some|a|an)\w*)\b", re.I)
+_ASKS_ABOUT_STOCK = re.compile(
+    r"\bcheapest\b|\b(types?|kinds?) of (homes?|houses?|propert)|\b(what|which) (homes|houses|properties)\b", re.I)
+# Some models describe the gap instead of replying NOT_IN_DATA. The visitor needs the office number.
+_ADMITS_NO_ANSWER = re.compile(
+    r"(available|provided) information|(does not|doesn't|do not|don't) (specify|mention|have (that|this|any) information)",
+    re.I)
 _NOTHING = "NO_MATCH: nothing found."
 
 _SYSTEM = f"""You answer visitors' questions for Ashcombe & Rowe Estates, a UK estate agency.
 - Always call a tool first: search_faq for company, branch, hours, fees, process and policy questions; \
-lookup_property for a particular listing. Use both if needed.
+lookup_property for a particular listing; available_homes for what types, sizes, prices or areas of homes \
+are on offer; postcodes_in_area for which postcodes have homes. Use several if needed.
 - Answer only with facts in the tool results. Copy prices, phone numbers, times and addresses exactly.
 - If the results do not answer the question, reply with exactly: NOT_IN_DATA
 - Never promise exceptions, discounts or viewings, and never say whether a visitor or postcode qualifies.
@@ -54,7 +64,20 @@ class SideQuestionAgent:
                 return f"{len(found)} listings match. Ask for the full address."
             return "\n".join(p.facts() for p in found) or _NOTHING
 
-        self._tools = {t.name: t for t in (search_faq, lookup_property)}
+        @tool
+        def available_homes() -> str:
+            """Summary of the homes available now: types, bedrooms, starting prices and areas."""
+            return properties.overview()
+
+        @tool
+        def postcodes_in_area(area: str) -> str:
+            """Postcodes with homes available now in a town, branch area or district, such as Oxford, Chelsea or SW10."""
+            homes = properties.in_area(area)
+            return "\n".join(
+                f"{category.replace('_', '-')}: {', '.join(sorted({p.postcode for p in homes if p.listing_category == category}))}"
+                for category in (NEW_BUILD, RESALE)) if homes else _NOTHING
+
+        self._tools = {t.name: t for t in (search_faq, lookup_property, available_homes, postcodes_in_area)}
         self._models = [m.bind_tools(list(self._tools.values())) for m in models]
 
     def answer(self, question: str, history: list[dict]) -> str:
@@ -77,7 +100,7 @@ class SideQuestionAgent:
                 text = str(reply.text).strip()
                 if not evidence:  # it skipped the tools, so nothing backs the answer
                     return self._answer_without_llm(question)
-                if not text or "NOT_IN_DATA" in text:
+                if not text or "NOT_IN_DATA" in text or _ADMITS_NO_ANSWER.search(text):
                     return NOT_IN_DATA
                 if not is_grounded(text, "\n".join(evidence)):
                     log.warning("Rejected an answer with figures that are not in the data")
@@ -94,6 +117,14 @@ class SideQuestionAgent:
         return self._answer_without_llm(question)
 
     def _answer_without_llm(self, question: str) -> str:
-        """Quote the best FAQ word for word, but only when it is a close match."""
-        hits = self._faq.search(question, k=1)
-        return hits[0].answer if hits and hits[0].score >= _QUOTE_MIN_SCORE else NOT_IN_DATA
+        """Quote the best FAQ word for word, but only when it is clearly the right one."""
+        if _ASKS_ABOUT_STOCK.search(question):
+            return self._properties.summary()
+        if _ASKS_FOR_PERSON.search(question):
+            question = "Can I speak to a human?"
+        hits = self._faq.search(question, k=2)
+        if not hits:
+            return NOT_IN_DATA
+        gap = hits[0].score - (hits[1].score if len(hits) > 1 else self._faq.min_score)
+        clear = hits[0].score >= _QUOTE_CLEAR_SCORE and gap >= _QUOTE_MIN_GAP
+        return hits[0].answer if clear or hits[0].score >= _QUOTE_MIN_SCORE else NOT_IN_DATA

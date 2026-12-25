@@ -6,12 +6,13 @@ _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
 _PHONE = re.compile(r"(?<![\w£$€.,])(?:\+|00|\(?0)[\d\s().\-]{7,20}\d(?!\w)")
 
 _UNITS = {"k": 1_000, "thousand": 1_000, "grand": 1_000, "m": 1_000_000, "mn": 1_000_000,
-          "mil": 1_000_000, "mill": 1_000_000, "million": 1_000_000, "millions": 1_000_000}
+          "mil": 1_000_000, "mill": 1_000_000, "million": 1_000_000, "millions": 1_000_000,
+          "lakh": 100_000, "lakhs": 100_000, "crore": 10_000_000, "crores": 10_000_000}
 _WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
           "eight": 8, "nine": 9, "ten": 10}
 _WORD_DIGITS = "|".join(w for w in _WORDS if w != "a")
 _AMOUNT = re.compile(
-    r"(?<![\w.])(\d+(?:\.\d+)?)\s*(k|thousand|grand|millions?|mill?|mn|m)?(?![a-z\d])"
+    r"(?<![\w.])(\d+(?:\.\d+)?)\s*(k|thousand|grand|millions?|mill?|mn|m|lakhs?|crores?)?(?![a-z\d])"
 )
 MIN_BUDGET = 10_000  # smaller figures such as "900" are ambiguous, so we ask again
 
@@ -25,8 +26,10 @@ def parse_postcode(text: str) -> str | None:
 def parse_budget(text: str) -> int | None:
     """Return a budget in pounds. For a range, return the upper figure."""
     t = (text or "").lower()
-    if re.search(r"[$€]|\b(dollars?|usd|euros?|eur)\b|^\s*(minus|-)\s*£?\d", t):
+    if re.search(r"[$€₹]|\b(dollars?|usd|euros?|eur|rupees?|inr|rs)\b|^\s*(minus|-)\s*£?\d", t):
         return None
+    if re.search(r"\b(lakh|crore)s?\b", t) and not re.search(r"£|\bgbp\b|\bpounds?\b", t):
+        return None  # probably rupees, so ask again in pounds
     t = re.sub(r"£|\bgbp\b|\bpounds?\b", " ", t)
     t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
     t = re.sub(r"\b\d{1,3}(?:\.\d{3}){2,}\b", lambda m: m[0].replace(".", ""), t)
@@ -85,6 +88,37 @@ def clean_name(text: str | None) -> str | None:
             or name.lower() in _NOT_NAMES:
         return None
     return name.title() if name.islower() or (name.isupper() and len(name) > 3) else name
+
+
+_HOME_WORDS = set("""bhk bed beds bedroom bedrooms bath baths bathroom bathrooms bungalow bungalows flat flats
+    apartment apartments house houses villa villas cottage cottages townhouse townhouses penthouse penthouses studio
+    detached semi terraced duplex maisonette garden gardens parking garage balcony""".split())
+_FILLER = set("""a an the i im we me some something anything like want wants need needs looking look for with and or
+    of in is it its be to hi hello hey show would prefer maybe about at least around please yes yeah ok okay hmm sure well
+    home homes property properties place one good nice big small large spacious family modern new old two three four
+    five six buy thanks right fine alright""".split())
+_ANY_HOME = _FILLER | {"house", "houses", "brand", "build", "builds", "newbuild", "resale", "off", "plan"}
+
+
+def _words(text: str | None) -> set[str]:
+    return set(re.findall(r"[a-z]+", re.sub(r"['’]", "", (text or "").lower())))
+
+
+def is_wish(text: str | None) -> bool:
+    """True for a kind of home, such as "3 BHK" or "like a bungalow", rather than a property's name."""
+    words = _words(text)
+    return bool(words & _HOME_WORDS) and words <= _HOME_WORDS | _FILLER
+
+
+def is_filler(text: str | None) -> bool:
+    """True for replies that carry no information, such as "okay"."""
+    return not re.search(r"\d", text or "") and _words(text) <= _FILLER
+
+
+def clean_wish(text: str | None) -> str | None:
+    """Tidy a wish. Returns None for wishes that fit any home, such as "a house" or "a new build"."""
+    wish = re.sub(r"^(?:(?:hi|hello|hey|yes|yeah|ok|okay|like)\b[\s,]*)+", "", (text or "").strip(" .,!"), flags=re.I)
+    return wish[:100] if re.search(r"\d", wish) or _words(wish) - _ANY_HOME else None
 
 
 def mask_contacts(text: str) -> str:

@@ -95,7 +95,7 @@ flowchart TD
 ## Design decisions and trade-offs
 
 - **Fixed wording for the flow, LLM wording for side questions.** The brief asks for the flow "to the letter", so its questions and closings are constants. This is less chatty, but always correct.
-- **Two agentic steps, not one free agent.** The reader fills a schema through a tool call. The side-question agent chooses between `search_faq` and `lookup_property`. A single free agent would be more flexible but could skip a check.
+- **Two agentic steps, not one free agent.** The reader fills a schema through a tool call. The side-question agent chooses between `search_faq`, `lookup_property`, `available_homes` and `postcodes_in_area`. A single free agent would be more flexible but could skip a check.
 - **Answers are checked against their source.** If a generated answer contains any figure that is not in the tool results, it is discarded. The matching FAQ is quoted instead, or the office number is given.
 - **Values must have been typed.** A postcode, budget or name from the LLM is ignored if it is not in the visitor's message.
 - **Few LLM calls.** Clear answers ("no", "£1.5m", "SW3 3RB") are read by Python. This is faster and saves quota: Groq's free tier allowed my account 100 requests a day per model.
@@ -110,6 +110,9 @@ flowchart TD
 - **Resale visitors who don't know their budget** may continue, because it is only recorded.
 - **Several properties with the same name** are listed by address without price or status. This identifies a home; it doesn't offer one.
 - **"Anything else?" → yes** keeps name, phone, email and budget. The postcode is asked again, because a new search usually means a new place.
+- **Wishes such as "3 bedrooms" or "bungalow"** are recorded for the sales team. They don't filter matches, because the flowchart has no such step.
+- **"A new home" is not assumed to mean new-build**, so the bot still asks.
+- **An area instead of a postcode** ("somewhere in Chelsea") gets up to five postcodes that would qualify. The check itself still needs a full postcode.
 - **Matches are sorted by price**, lowest first.
 
 ## Production hardening

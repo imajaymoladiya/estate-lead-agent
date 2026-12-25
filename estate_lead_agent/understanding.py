@@ -25,7 +25,7 @@ class Understanding(BaseModel):
     name: str | None = Field(None, description="The visitor's own name, only if they give it")
     intent: Literal["buy", "sell"] | None = Field(None, description="What the visitor wants to do now")
     listing_category: Literal["new_build", "resale"] | None = Field(
-        None, description="new_build: brand-new or off-plan. resale: existing, second-hand or period home")
+        None, description="new_build: brand-new or off-plan ('a new home' alone is unclear, leave it out). resale: existing, second-hand or period home")
     has_specific_property: bool | None = Field(
         None, description="Whether they already have one particular listing in mind to buy")
     property_query: str | None = Field(
@@ -34,6 +34,9 @@ class Understanding(BaseModel):
                           "'something brand new' or 'a flat with a garden'")
     wants_property: bool | None = Field(
         None, description="True only if they want to buy or view that listing, not merely ask about it")
+    wish: str | None = Field(
+        None, description="The kind of home they would like to buy, copied word for word: rooms, type or features, "
+                          "for example '3 BHK' (3 bedrooms), 'bungalow' or 'a big garden'")
     budget_text: str | None = Field(None, description="Their budget copied word for word, including any unit")
     postcode_text: str | None = Field(
         None, description="Postcode (full or partial) where they want to buy, or of the home they want to sell")
@@ -121,8 +124,11 @@ def read_with_keywords(message: str, step: Step) -> Understanding:
     first_word = re.match(r"\W*(\w+)", text)
     if step in _YES_NO_STEPS and first_word and first_word[1] in ("yes", "yeah", "no", "nope"):
         u.yes_no = "yes" if first_word[1].startswith("y") else "no"
-    if step == Step.BUDGET and not u.side_question and parse_budget(message):
+    has_unit = re.search(r"£|\d\s*(k|m|mil|million|thousand|lakhs?|crores?)\b", text)
+    if (step == Step.BUDGET or has_unit) and not u.side_question and parse_budget(message):
         u.budget_text = message
+    if re.search(r"\b(don't know|not sure|no idea|rather not|skip|you (suggest|choose|decide))\b|^any(thing)?\W*$", text):
+        u.declined = True
     if not u.side_question and parse_postcode(message):
         u.postcode_text = message
     if step in (Step.WHICH_PROPERTY, Step.CHOOSE_PROPERTY) and not u.side_question:

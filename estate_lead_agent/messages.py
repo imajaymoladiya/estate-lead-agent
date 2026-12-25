@@ -47,11 +47,13 @@ QUESTIONS = {
 
 # Used when the last answer could not be understood or was invalid.
 RETRIES = {
-    Step.BUY_OR_SELL: "Sorry, I didn't catch that. Are you looking to buy or sell a home?",
+    Step.BUY_OR_SELL: "Sorry, I didn't catch that. Are you looking to buy or sell a home? "
+                      "If it's both, which would you like to start with?",
     Step.SPECIFIC: "Sorry, I didn't catch that. Do you have a specific property in mind? A yes or no is fine.",
     Step.NEW_OR_RESALE: "I need to pick one to search for you. Are you looking for a new-build or a resale home?",
     Step.BUDGET: "Sorry, I couldn't read that as a budget. What is your budget in pounds? For example, £1.5m or 950k.",
-    Step.BUYER_POSTCODE: "Sorry, I need a full UK postcode, such as GU5 7AQ. What is the postcode of your location of interest?",
+    Step.BUYER_POSTCODE: "Sorry, I need a full UK postcode, such as GU5 7AQ. If you don't know one, tell me an area, "
+                         "such as Chelsea or Oxford, and I'll suggest some. What is the postcode of your location of interest?",
     Step.WHICH_PROPERTY: "Which property is it? Please give me its name or address.",
     Step.CHOOSE_PROPERTY: "Sorry, I'm not sure which one you mean. Could you give me its full name or address?",
     Step.SELLER_POSTCODE: "Sorry, I need a full UK postcode, such as GU5 7AQ. What is your postcode?",
@@ -60,10 +62,12 @@ RETRIES = {
     Step.ANYTHING_ELSE: "Is there anything else I can help you with?",
 }
 
-CONTACT_DECLINED = (
-    "I understand. We only use your details to respond to your enquiry, and our team needs them "
+CONTACT_REASON = (
+    "We only use your details to respond to your enquiry, and our team needs them "
     f"to call you back. If you'd rather call us, the office number is {OFFICE_NUMBER}."
 )
+CONTACT_DECLINED = f"I understand. {CONTACT_REASON}"
+WISH_NOTED = "I've noted that for our team."
 PROPERTY_NOT_FOUND = "Sorry, I couldn't find that property. Could you give me its name or address once more?"
 PROPERTY_STILL_NOT_FOUND = "Sorry, I still couldn't find it, but I can search for homes for you."
 OFF_TOPIC = (

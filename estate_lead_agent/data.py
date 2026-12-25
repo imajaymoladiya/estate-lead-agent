@@ -72,6 +72,35 @@ class PropertyStore:
     def at_postcode(self, postcode: str, category: str) -> list[Property]:
         return [p for p in self.all if p.postcode == postcode and p.listing_category == category]
 
+    def in_area(self, text: str) -> list[Property]:
+        """Available homes in a town, branch area or postcode district named in a text."""
+        words = set(_tokens(text))
+        return [p for p in self.all if p.available
+                and words & {p.town.lower(), p.branch.lower(), p.postcode.split()[0].lower()}]
+
+    def summary(self) -> str:
+        """One sentence about current stock, used when no LLM is available."""
+        parts = []
+        for category in (NEW_BUILD, RESALE):
+            prices = [p.price_gbp for p in self.all if p.available and p.listing_category == category]
+            parts.append(f"{len(prices)} {category.replace('_', '-')} homes from £{min(prices):,}")
+        return f"We currently have {' and '.join(parts)}, across London, Surrey and Oxford."
+
+    def overview(self) -> str:
+        """What is available now, by category and type. Counts and ranges only."""
+        lines = []
+        for category in (NEW_BUILD, RESALE):
+            homes = [p for p in self.all if p.available and p.listing_category == category]
+            parts = []
+            for kind in sorted({p.property_type for p in homes}):
+                group = [p for p in homes if p.property_type == kind]
+                beds = sorted({p.bedrooms for p in group})
+                parts.append(f"{kind}: {len(group)} available, {beds[0]} to {beds[-1]} bedrooms, "
+                             f"from £{min(p.price_gbp for p in group):,}")
+            lines.append(f"{category.replace('_', '-')} homes: {'; '.join(parts)}")
+        areas = ", ".join(sorted({p.branch for p in self.all if p.available}))
+        return "\n".join(lines) + f"\nBranch areas with available homes: {areas}"
+
     def named_in(self, message: str) -> str | None:
         """The longest property name written out in full in a message, if any."""
         text = f" {' '.join(_tokens(message))} "

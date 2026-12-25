@@ -18,11 +18,12 @@ from .assistant import SideQuestionAgent
 from .data import NEW_BUILD, RESALE, Property, PropertyStore
 from .leads import LeadStore
 from .messages import QUESTIONS, RETRIES, Step
-from .parsing import clean_name, parse_budget, parse_postcode
+from .parsing import clean_name, clean_wish, is_filler, is_wish, parse_budget, parse_postcode
 from .rules import new_build_budget_ok, qualify_buyer, qualify_seller
 from .understanding import Reader, Understanding
 
 HISTORY_LIMIT = 8
+MAX_SUGGESTIONS = 5
 MAX_OPTIONS = 8  # how many same-name homes to list when asking which one
 
 
@@ -59,13 +60,14 @@ class ChatState(TypedDict, total=False):
     postcode: str | None
     qualified: bool
     shown: list[str]
+    wishes: list[str]  # "3 BHK", "bungalow": passed to the sales team, never a filter
     lead_saved: bool
 
 
 NEW_JOURNEY = {
     "intent": None, "category": None, "specific": None, "property_query": None, "property_misses": 0,
     "candidates": [], "property_id": None, "postcode": None, "qualified": False,
-    "shown": [], "lead_saved": False, "budget_skipped": False,
+    "shown": [], "wishes": [], "lead_saved": False, "budget_skipped": False,
 }
 INITIAL_STATE = {
     **NEW_JOURNEY, "step": Step.HOME.value, "name": None, "name_asked": False, "phone": None,
@@ -108,8 +110,27 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
 
     def understand(state: ChatState) -> dict:
         step = Step(state["step"])
-        read = reader.read(state["message"], step, state["history"])
-        return {"read": read.model_dump(), "replies": [], "failed_step": None, "done": False}
+        u = reader.read(state["message"], step, state["history"])
+        # Safety nets for details a smaller model may miss.
+        named = properties.named_in(state["message"]) if step in _CHOOSING_STEPS else None
+        if named and (u.property_query or not u.side_question):
+            u.property_query = named  # cleaner than an LLM copy such as "Willow Cottage garden"
+            if not u.side_question and re.search(r"\b(does|has|have|how|what|which|when)\b.*\?", state["message"], re.I):
+                u.side_question = state["message"]
+        if re.search(r"\b(no|nothing|not? any(thing)?) (particular|specific)\b", state["message"], re.I):
+            u.has_specific_property, u.property_query = False, None
+        says_new_build = re.search(r"\b(off[- ]?plan|brand[- ]?new|new(ly)?[- ]?buil[dt]s?)\b", state["message"], re.I)
+        if says_new_build and not u.listing_category and not u.side_question:
+            u.listing_category = NEW_BUILD
+        elif u.listing_category == NEW_BUILD and not says_new_build and not state["category"] \
+                and step != Step.NEW_OR_RESALE:
+            u.listing_category = None  # "a new home" may be any home, so the bot still asks
+        # "3 BHK" or "like a bungalow" describes a home. It is not the name of one.
+        if not named and not u.side_question and is_wish(state["message"]):
+            u.wish = u.wish or state["message"]
+        if is_wish(u.property_query) or is_filler(u.property_query):
+            u.property_query = None
+        return {"read": u.model_dump(), "replies": [], "failed_step": None, "done": False}
 
     def update(state: ChatState) -> dict:
         """Validate what was understood and store it. Replies are written here only to close or reassist."""
@@ -126,14 +147,6 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             budget = None
         if u.off_topic:  # nothing in a manipulation attempt may change the journey
             return {"failed_step": None}
-        # Safety nets for details a smaller model may miss.
-        if not u.property_query and not u.side_question and step in _CHOOSING_STEPS:
-            u.property_query = properties.named_in(state["message"])
-        if re.search(r"\b(no|nothing|not? any(thing)?) (particular|specific)\b", state["message"], re.I):
-            u.has_specific_property, u.property_query = False, None
-        if not u.listing_category and not u.side_question and re.search(
-                r"\b(off[- ]plan|brand[- ]new|new[- ]?build)\b", state["message"], re.I):
-            u.listing_category = NEW_BUILD
         wants_named = bool(u.property_query) and u.intent != "sell" and (
             u.wants_property or (step in _CHOOSING_STEPS and state["intent"] != "sell"))
         if wants_named and u.listing_category and not properties.search(u.property_query):
@@ -170,8 +183,11 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         if name and (not state["name"] or re.search(r"\bname\b", state["message"], re.I)):
             new["name"] = name
 
+        wish = clean_wish(u.wish)
+        if wish and (u.intent == "sell" or wish.lower() not in state["message"].lower()):
+            wish = None
         implies_buying = wants_named or (
-            not current("intent") and (u.listing_category or u.has_specific_property))
+            not current("intent") and (u.listing_category or u.has_specific_property or wish))
         intent = u.intent or ("buy" if implies_buying else None)
         if intent and intent != current("intent"):
             if current("intent"):  # changed their mind: start the other journey, keep name and contact details
@@ -191,11 +207,18 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
                 new["qualified"] = False
 
         # Which property (start of lane C).
+        if wish and current("intent") == "buy" and wish not in current("wishes"):
+            new.update(wishes=[*current("wishes"), wish][-5:], replies=[msg.WISH_NOTED])
+        describes_home = bool(wish) or is_wish(state["message"])
         if step == Step.SPECIFIC and current("intent") == "buy":
-            if u.yes_no:
+            if describes_home and not wants_named:  # "yes, a 3 BHK" is not a specific listing
+                new["specific"] = False
+            elif u.yes_no:
                 new["specific"] = u.yes_no == "yes"
             elif u.has_specific_property is not None:
                 new["specific"] = u.has_specific_property
+            elif u.declined:  # "I don't know, you suggest"
+                new["specific"] = False
             elif u.listing_category or budget or postcode:
                 new["specific"] = False
         elif u.has_specific_property and current("intent") == "buy" and current("specific") is None:
@@ -207,9 +230,9 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             new.update(specific=True, property_query=u.property_query, property_id=None, qualified=False)
         elif step in (Step.WHICH_PROPERTY, Step.CHOOSE_PROPERTY) and not u.side_question:
             # Giving search details instead of a property means they want a general search.
-            if u.yes_no == "no" or u.declined or u.listing_category or budget or postcode:
+            if u.yes_no == "no" or u.declined or u.listing_category or budget or postcode or describes_home:
                 new.update(specific=False, property_query=None, candidates=[])
-            elif not journey_info:
+            elif not journey_info and not is_filler(state["message"]):
                 new["property_query"] = state["message"]
 
         if step == Step.NAME and not name and not u.side_question:
@@ -231,6 +254,8 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         """Side questions and off-topic messages, at any step. The flow then resumes where it was."""
         if state["read"]["off_topic"]:
             return {"replies": say(state, msg.OFF_TOPIC)}
+        if state["step"] in (Step.PHONE, Step.EMAIL) and re.search(r"\bwhy\b", state["message"], re.I):
+            return {"replies": say(state, msg.CONTACT_REASON)}
         return {"replies": say(state, assistant.answer(state["read"]["side_question"], state["history"]))}
 
     # ---------- lanes ----------
@@ -246,6 +271,17 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             return ask(state, Step.SPECIFIC)
         return ask(state, Step.NEW_OR_RESALE)
 
+    def suggest_postcodes(state: ChatState, category: str) -> str | None:
+        """For visitors who name an area instead of a postcode: real postcodes that would qualify."""
+        if state["failed_step"] != Step.BUYER_POSTCODE:
+            return None
+        nearby = {p.postcode for p in properties.in_area(state["message"]) if p.listing_category == category}
+        good = [c for c in sorted(nearby) if qualify_buyer(properties, category, c, state["budget"]).qualified]
+        if not good:
+            return None
+        return (f"I search by full postcode. Around there we have homes at {', '.join(good[:MAX_SUGGESTIONS])}. "
+                "Which postcode would you like?")
+
     def buyer(state: ChatState, category: str) -> dict:
         """Lanes A and B share their steps; the differences live in rules.py."""
         budget = state["budget"]
@@ -254,7 +290,7 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         if category == NEW_BUILD and not new_build_budget_ok(budget):
             return close(state, "M1")  # A2
         if not state["postcode"]:
-            return ask(state, Step.BUYER_POSTCODE)  # A3, B2
+            return ask(state, Step.BUYER_POSTCODE, suggest_postcodes(state, category))  # A3, B2
         decision = qualify_buyer(properties, category, state["postcode"], budget)  # A4-A5, B3-B4
         if not decision.qualified:
             return close(state, decision.closing)
@@ -329,7 +365,10 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             journey="seller" if state["intent"] == "sell" else
                     f"{state['category']}_buyer" + ("_specific_property" if state["property_id"] else ""),
             property_ids=",".join(state["shown"]),
-            notes=f"Earlier in chat: {', '.join(state['outcomes'])}" if state["outcomes"] else None,
+            notes="; ".join(filter(None, [
+                f"Wants: {', '.join(state['wishes'])}" if state["wishes"] else "",
+                f"Earlier in chat: {', '.join(state['outcomes'])}" if state["outcomes"] else "",
+            ])) or None,
         )
         return ask(state, Step.ANYTHING_ELSE,
                    f"{with_name(state, 'Thank you')}. {msg.CALL_BACK} {QUESTIONS[Step.ANYTHING_ELSE]}",

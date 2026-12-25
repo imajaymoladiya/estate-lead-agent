@@ -11,6 +11,8 @@ FEE = "Our standard sole-agency fee is 1.5% of the agreed sale price plus VAT."
 
 
 class FakeFaq:
+    min_score = 0.35
+
     def __init__(self, score=0.8):
         self.score = score
 
@@ -69,6 +71,34 @@ def test_property_tool(properties):
     reply = ask(properties, call("lookup_property", name_or_address="Willow Cottage"),
                 AIMessage("Willow Cottage is priced at £6,960,000."))
     assert "£6,960,000" in reply
+
+
+def test_available_homes_tool(properties):
+    reply = ask(properties, call("available_homes"), AIMessage("We have cottages, terraced houses and apartments."))
+    assert "cottages" in reply
+    text = properties.overview()
+    assert "Penthouse: 21 available" in text and "Cottage: 12 available" in text
+
+
+def test_stock_question_without_an_llm(properties):
+    agent = SideQuestionAgent([], FakeFaq(0), properties)
+    assert agent.answer("What types of properties do you have?", []) == (
+        "We currently have 95 new-build homes from £1,010,000 and 77 resale homes from "
+        f"£{min(p.price_gbp for p in properties.all if p.available and p.listing_category == 'resale'):,}, "
+        "across London, Surrey and Oxford.")
+
+
+@pytest.mark.parametrize("best, second, quoted", [(0.63, 0.57, False), (0.55, 0.34, True), (0.75, 0.74, True)])
+def test_a_close_race_between_faqs_is_not_quoted(properties, best, second, quoted):
+    faq = FakeFaq()
+    faq.search = lambda query, k: [FaqHit("a", "A", best), FaqHit("b", "B", second)]
+    reply = SideQuestionAgent([], faq, properties).answer("What do you charge?", [])
+    assert reply == ("A" if quoted else NOT_IN_DATA)
+
+
+def test_a_vague_no_answer_becomes_the_office_number(properties):
+    vague = "The available information does not specify the types of properties currently listed."
+    assert ask(properties, call(), AIMessage(vague)) == NOT_IN_DATA
 
 
 def test_provider_failure_falls_back_to_the_faq_text(properties):

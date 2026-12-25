@@ -1,7 +1,7 @@
 """Whole conversations through the real graph, with the LLM scripted."""
 import pytest
 
-from estate_lead_agent.messages import CLOSINGS, GOODBYE, OFF_TOPIC, OFFICE_NUMBER, QUESTIONS, Step
+from estate_lead_agent.messages import CLOSINGS, GOODBYE, OFF_TOPIC, OFFICE_NUMBER, QUESTIONS, WISH_NOTED, Step
 
 Q = QUESTIONS
 
@@ -182,6 +182,75 @@ def test_an_assumed_no_does_not_skip_the_question(chat):
 def test_a_property_the_llm_missed_is_still_found(chat):
     chat.say("I'm interested in Townhouse 2, Riverside Quarter", wants_to_end=False)
     assert "that one's gone" in chat.say("Ben")
+
+
+def test_a_question_about_a_property_in_the_first_message_is_answered(chat):
+    reply = chat.say("does Willow Cottage have a garden?", property_query="Willow Cottage garden")
+    assert reply == f"[answer to: does Willow Cottage have a garden?]\n\n{Q[Step.NAME]}"
+    assert "£6,960,000" in chat.say("Li")
+
+
+def test_without_an_llm_a_new_budget_after_closing_is_understood(buyer):
+    for answer in ("no", "new-build", "800k"):
+        buyer.say(answer)
+    assert buyer.say("ok then 1.2m") == Q[Step.BUYER_POSTCODE]
+
+
+def test_without_an_llm_a_resale_budget_can_be_skipped(buyer):
+    buyer.say("no")
+    buyer.say("resale")
+    assert buyer.say("skip the budget, I don't know it") == Q[Step.BUYER_POSTCODE]
+
+
+def test_real_chat_new_home_3_bhk(chat):
+    """A real visitor chat, with the readings the LLM gave at the time."""
+    chat.say("Hi")
+    chat.say("Ajay")
+    chat.say("I want to buy a new home", intent="buy", listing_category="new_build")
+    # "New home" is not taken as new-build, and "3 BHK" is not taken as a listing.
+    assert chat.say("Yes, I needs 3 BHK", yes_no="yes") == f"{WISH_NOTED}\n\n{Q[Step.NEW_OR_RESALE]}"
+    chat.say("resale")
+    chat.say("600k")
+    chat.say("SW10 9RR")
+    give_contact(chat)
+    assert chat.leads[0]["notes"] == "Wants: I needs 3 BHK"
+
+
+def test_a_wish_or_filler_is_not_searched_as_a_property(buyer):
+    buyer.say("yes")
+    assert buyer.say("okay", property_query="okay") == Q[Step.WHICH_PROPERTY]
+    reply = buyer.say("like bungalow", property_query="like bungalow")
+    assert reply == f"{WISH_NOTED}\n\n{Q[Step.NEW_OR_RESALE]}"
+
+
+def test_needing_a_flat_means_buying(chat):
+    assert WISH_NOTED in chat.say("Hi, I need 2 BHK flat")
+    assert chat.say("Ravi").endswith(Q[Step.SPECIFIC])
+    assert chat.say("I don't know, you suggest") == Q[Step.NEW_OR_RESALE]
+
+
+def test_owning_a_house_does_not_mean_buying(chat):
+    chat.say("I have a 3 bed house")
+    assert chat.say("Sam").endswith(Q[Step.BUY_OR_SELL])
+
+
+def test_an_area_instead_of_a_postcode_gets_real_suggestions(buyer, properties):
+    for answer in ("no", "new-build", "1.5m"):
+        buyer.say(answer)
+    reply = buyer.say("somewhere in Chelsea")
+    assert "SW3 3RB" in reply and "GU5" not in reply
+    assert buyer.say("SW3 3RB").endswith(Q[Step.PHONE])
+
+
+def test_asking_why_contact_details_are_needed(buyer):
+    for answer in ("no", "resale", "400k", "SW10 9RR"):
+        buyer.say(answer)
+    reply = buyer.say("why do you need my phone?")
+    assert "respond to your enquiry" in reply and reply.endswith(Q[Step.PHONE])
+
+
+def test_wanting_a_house_is_not_a_wish(chat):
+    assert chat.say("I want to buy a house", intent="buy", wish="a house") == Q[Step.NAME]
 
 
 def test_choosing_between_same_name_homes_by_street(buyer):

@@ -51,7 +51,7 @@ def create_embeddings(settings: Settings) -> Embeddings:
 class FaqStore:
     def __init__(self, settings: Settings, embeddings: Embeddings | None = None):
         self._embeddings = embeddings or create_embeddings(settings)
-        self._min_score = settings.faq_min_score
+        self.min_score = settings.faq_min_score
         path = settings.data_dir / "faq.csv"
         # A changed CSV or embedding model gets a new collection, so the index is never stale.
         version = hashlib.sha256(
@@ -79,4 +79,4 @@ class FaqStore:
         )
         hits = [FaqHit(m["question"], m["answer"], 1 - d)
                 for m, d in zip(result["metadatas"][0], result["distances"][0])]
-        return [h for h in hits if h.score >= self._min_score]
+        return [h for h in hits if h.score >= self.min_score]
