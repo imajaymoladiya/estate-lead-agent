@@ -13,14 +13,21 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from . import messages as msg
-from .assistant import SideQuestionAgent
-from .data import NEW_BUILD, RESALE, Property, PropertyStore
-from .leads import LeadStore
-from .messages import QUESTIONS, RETRIES, Step
-from .parsing import clean_name, clean_wish, is_filler, is_wish, parse_budget, parse_postcode
+from .. import messages as msg
+from ..agents.assistant import SideQuestionAgent
+from ..agents.understanding import Reader, Understanding
+from ..messages import QUESTIONS, RETRIES, Step
+from ..stores.data import NEW_BUILD, RESALE, Property, PropertyStore
+from ..stores.leads import LeadStore
+from .parsing import (
+    clean_name,
+    clean_wish,
+    is_filler,
+    is_wish,
+    parse_budget,
+    parse_postcode,
+)
 from .rules import new_build_budget_ok, qualify_buyer, qualify_seller
-from .understanding import Reader, Understanding
 
 HISTORY_LIMIT = 8
 MAX_SUGGESTIONS = 5

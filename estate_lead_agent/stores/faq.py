@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import chromadb
 from langchain_core.embeddings import Embeddings
 
-from .config import Settings
+from ..config import Settings
 
 
 @dataclass(frozen=True)

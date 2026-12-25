@@ -6,9 +6,9 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 
-from .data import NEW_BUILD, RESALE, PropertyStore
-from .faq import FaqStore
-from .messages import NOT_IN_DATA, OFFICE_NUMBER
+from ..messages import NOT_IN_DATA, OFFICE_NUMBER
+from ..stores.data import NEW_BUILD, RESALE, PropertyStore
+from ..stores.faq import FaqStore
 
 log = logging.getLogger(__name__)
 _MAX_ROUNDS = 3
@@ -24,7 +24,7 @@ _ADMITS_NO_ANSWER = re.compile(
     re.I)
 _NOTHING = "NO_MATCH: nothing found."
 
-_SYSTEM = f"""You answer visitors' questions for Ashcombe & Rowe Estates, a UK estate agency.
+_SYSTEM = """You answer visitors' questions for Ashcombe & Rowe Estates, a UK estate agency.
 - Always call a tool first: search_faq for company, branch, hours, fees, process and policy questions; \
 lookup_property for a particular listing; available_homes for what types, sizes, prices or areas of homes \
 are on offer; postcodes_in_area for which postcodes have homes. Use several if needed.

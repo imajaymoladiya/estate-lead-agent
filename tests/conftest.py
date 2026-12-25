@@ -3,11 +3,15 @@ import dataclasses
 
 import pytest
 
+from estate_lead_agent.agents.understanding import (
+    Understanding,
+    read_simple_answer,
+    read_with_keywords,
+)
 from estate_lead_agent.chat import ChatService
 from estate_lead_agent.config import ROOT, load_settings
-from estate_lead_agent.data import PropertyStore, load_seller_postcodes
-from estate_lead_agent.leads import LeadStore
-from estate_lead_agent.understanding import Understanding, read_simple_answer, read_with_keywords
+from estate_lead_agent.stores.data import PropertyStore, load_seller_postcodes
+from estate_lead_agent.stores.leads import LeadStore
 
 DATA = ROOT / "data"
 

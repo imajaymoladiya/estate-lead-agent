@@ -14,15 +14,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 
 from accuracy_cases import FAQS, MESSAGES  # noqa: E402
-from estate_lead_agent.assistant import SideQuestionAgent  # noqa: E402
+
+from estate_lead_agent.agents.assistant import SideQuestionAgent  # noqa: E402
+from estate_lead_agent.agents.llm import create_models  # noqa: E402
+from estate_lead_agent.agents.understanding import Reader  # noqa: E402
 from estate_lead_agent.chat import ChatService  # noqa: E402
 from estate_lead_agent.config import load_settings  # noqa: E402
-from estate_lead_agent.data import PropertyStore, load_seller_postcodes  # noqa: E402
-from estate_lead_agent.faq import FaqStore  # noqa: E402
-from estate_lead_agent.leads import LeadStore  # noqa: E402
-from estate_lead_agent.llm import create_models  # noqa: E402
 from estate_lead_agent.messages import NOT_IN_DATA  # noqa: E402
-from estate_lead_agent.understanding import Reader  # noqa: E402
+from estate_lead_agent.stores.data import PropertyStore, load_seller_postcodes  # noqa: E402
+from estate_lead_agent.stores.faq import FaqStore  # noqa: E402
+from estate_lead_agent.stores.leads import LeadStore  # noqa: E402
 
 
 def score_messages(settings, faq, properties, models) -> None:
@@ -30,7 +31,7 @@ def score_messages(settings, faq, properties, models) -> None:
                           load_seller_postcodes(settings.data_dir / "seller_coverage.csv"),
                           LeadStore(settings.var_dir / "leads.sqlite"), settings)
     failures = []
-    logging.getLogger("estate_lead_agent.understanding").addHandler(handler := ErrorCounter())
+    logging.getLogger("estate_lead_agent.agents.understanding").addHandler(handler := ErrorCounter())
     skipped = correct = 0
     for step, known, message, expected in MESSAGES:
         session, _ = service.start()

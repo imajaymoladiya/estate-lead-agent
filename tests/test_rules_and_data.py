@@ -1,7 +1,7 @@
 import pytest
 
-from estate_lead_agent.data import NEW_BUILD, RESALE
-from estate_lead_agent.rules import qualify_buyer, qualify_seller
+from estate_lead_agent.flow.rules import qualify_buyer, qualify_seller
+from estate_lead_agent.stores.data import NEW_BUILD, RESALE
 
 
 def test_files_have_the_expected_size(properties, seller_postcodes):

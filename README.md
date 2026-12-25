@@ -34,10 +34,10 @@ The first start downloads the local embedding model (79 MB) once.
 ## Run
 
 ```bash
-python cli.py                                 # chat in the terminal
+python -m apps.cli                            # chat in the terminal
 
-uvicorn api:app                               # API on http://127.0.0.1:8000/docs
-streamlit run streamlit_app.py                # web chat (second terminal)
+uvicorn apps.api:app                          # API on http://127.0.0.1:8000/docs
+streamlit run apps/streamlit_app.py           # web chat (second terminal)
 
 docker compose up --build                     # API and web chat together
 
@@ -70,16 +70,33 @@ flowchart TD
     D -.-> SC[(seller coverage)]
 ```
 
-| File | Job |
-|---|---|
-| `graph.py` | The flowchart as a LangGraph state machine |
-| `rules.py` | Qualification rules (A2 to A6, B3 to B5, D2) |
-| `understanding.py` | Message to structured fields |
-| `assistant.py` | Side-question agent and its tools |
-| `faq.py`, `data.py` | FAQ search, property and postcode lookups |
-| `parsing.py` | Budgets, postcodes, phones, emails, masking |
-| `messages.py` | All fixed wording |
-| `chat.py` | Sessions, privacy, logging |
+```
+apps/                   Ways to run the bot
+  cli.py                terminal chat
+  api.py                FastAPI back end
+  streamlit_app.py      web chat
+estate_lead_agent/
+  chat.py               entry point: sessions, privacy, logging
+  config.py             environment variables
+  messages.py           all fixed wording
+  agents/               everything that talks to an LLM
+    llm.py              providers and fallback models
+    understanding.py    message to structured fields
+    assistant.py        side-question agent and its tools
+  flow/                 the conversation and its rules
+    graph.py            the flowchart as a LangGraph state machine
+    rules.py            qualification rules (A2 to A6, B3 to B5, D2)
+    parsing.py          budgets, postcodes, phones, emails, masking
+  stores/               data access
+    data.py             property and postcode lookups
+    faq.py              FAQ search (RAG)
+    leads.py            qualified leads (SQLite)
+data/                   the agency's CSV files
+docs/                   the flowchart
+evals/                  live conversations and accuracy measurement
+tests/                  offline tests
+transcripts/            sample conversations
+```
 
 **How a flow resumes after a side question.** The state stores what is known, not only a position in a script. After every message the graph works out the first missing detail and asks for it. A side question adds nothing, so the same question is asked again. The same mechanism handles changed minds and details given early.
 

@@ -1,7 +1,7 @@
 """Lead qualification rules. The LLM has no part in these decisions."""
 from dataclasses import dataclass, field
 
-from .data import NEW_BUILD, Property, PropertyStore
+from ..stores.data import NEW_BUILD, Property, PropertyStore
 
 NEW_BUILD_MIN_BUDGET = 1_000_000
 MAX_MATCHES = 5

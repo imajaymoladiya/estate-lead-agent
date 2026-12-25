@@ -2,10 +2,10 @@
 import pytest
 from langchain_core.messages import AIMessage
 
-from estate_lead_agent.assistant import SideQuestionAgent, is_grounded
-from estate_lead_agent.faq import FaqHit
+from estate_lead_agent.agents.assistant import SideQuestionAgent, is_grounded
+from estate_lead_agent.agents.understanding import Reader, Understanding
 from estate_lead_agent.messages import NOT_IN_DATA, Step
-from estate_lead_agent.understanding import Reader, Understanding
+from estate_lead_agent.stores.faq import FaqHit
 
 FEE = "Our standard sole-agency fee is 1.5% of the agreed sale price plus VAT."
 

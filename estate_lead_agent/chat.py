@@ -11,16 +11,16 @@ from dataclasses import dataclass
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from .assistant import SideQuestionAgent
+from .agents.assistant import SideQuestionAgent
+from .agents.llm import create_models
+from .agents.understanding import Reader
 from .config import Settings, load_settings
-from .data import PropertyStore, load_seller_postcodes
-from .faq import FaqStore
-from .graph import INITIAL_STATE, build_graph
-from .leads import LeadStore
-from .llm import create_models
+from .flow.graph import INITIAL_STATE, build_graph
+from .flow.parsing import mask_contacts, parse_email, parse_phone
 from .messages import GREETING, OFFICE_NUMBER, Step
-from .parsing import mask_contacts, parse_email, parse_phone
-from .understanding import Reader
+from .stores.data import PropertyStore, load_seller_postcodes
+from .stores.faq import FaqStore
+from .stores.leads import LeadStore
 
 log = logging.getLogger(__name__)
 MAX_MESSAGE_LENGTH = 1_000

@@ -15,9 +15,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "evals")]
 
+from scenarios import SCENARIOS  # noqa: E402
+
 from estate_lead_agent.chat import create_service  # noqa: E402
 from estate_lead_agent.config import load_settings  # noqa: E402
-from scenarios import SCENARIOS  # noqa: E402
 
 
 def failed_checks(reply: str, checks: list[str]) -> list[str]:

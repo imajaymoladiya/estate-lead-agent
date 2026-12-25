@@ -1,7 +1,16 @@
 import pytest
 
-from estate_lead_agent.parsing import (clean_name, clean_wish, is_filler, is_wish, mask_contacts, parse_budget,
-                                       parse_email, parse_phone, parse_postcode)
+from estate_lead_agent.flow.parsing import (
+    clean_name,
+    clean_wish,
+    is_filler,
+    is_wish,
+    mask_contacts,
+    parse_budget,
+    parse_email,
+    parse_phone,
+    parse_postcode,
+)
 
 
 @pytest.mark.parametrize("text, expected", [

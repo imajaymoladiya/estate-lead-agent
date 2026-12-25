@@ -1,4 +1,4 @@
-"""HTTP API: uvicorn api:app"""
+"""HTTP API: uvicorn apps.api:app"""
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager

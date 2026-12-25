@@ -1,7 +1,7 @@
 """Creates chat models for the configured provider."""
 from langchain_core.language_models import BaseChatModel
 
-from .config import Settings
+from ..config import Settings
 
 # Providers that speak the OpenAI API at a different address.
 _OPENAI_COMPATIBLE = {

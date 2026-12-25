@@ -1,4 +1,4 @@
-"""Web chat that talks to the API: streamlit run streamlit_app.py"""
+"""Web chat that talks to the API: streamlit run apps/streamlit_app.py"""
 import os
 
 import httpx

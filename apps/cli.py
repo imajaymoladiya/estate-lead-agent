@@ -1,4 +1,4 @@
-"""Chat with the bot in a terminal: python cli.py"""
+"""Chat with the bot in a terminal: python -m apps.cli"""
 import logging
 import sys
 

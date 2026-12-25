@@ -6,7 +6,7 @@ services:
     volumes: ["var:/app/var"]
   web:
     build: .
-    command: streamlit run streamlit_app.py --server.address 0.0.0.0 --server.headless true
+    command: streamlit run apps/streamlit_app.py --server.address 0.0.0.0 --server.headless true
     environment:
       API_URL: http://api:8000
     ports: ["8501:8501"]

@@ -1,7 +1,16 @@
 """Whole conversations through the real graph, with the LLM scripted."""
 import pytest
 
-from estate_lead_agent.messages import BUY_AND_SELL, CLOSINGS, GOODBYE, OFF_TOPIC, OFFICE_NUMBER, QUESTIONS, WISH_NOTED, Step
+from estate_lead_agent.messages import (
+    BUY_AND_SELL,
+    CLOSINGS,
+    GOODBYE,
+    OFF_TOPIC,
+    OFFICE_NUMBER,
+    QUESTIONS,
+    WISH_NOTED,
+    Step,
+)
 
 Q = QUESTIONS
 

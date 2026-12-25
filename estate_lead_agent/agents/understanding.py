@@ -12,9 +12,9 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from .data import NEW_BUILD, RESALE
-from .messages import QUESTIONS, Step
-from .parsing import clean_name, parse_budget, parse_postcode
+from ..flow.parsing import clean_name, parse_budget, parse_postcode
+from ..messages import QUESTIONS, Step
+from ..stores.data import NEW_BUILD, RESALE
 
 log = logging.getLogger(__name__)
 
