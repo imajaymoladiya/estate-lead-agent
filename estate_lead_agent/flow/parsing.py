@@ -4,6 +4,10 @@ import re
 _POSTCODE = r"([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[ABD-HJLNP-UW-Z]{2})"
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
 _PHONE = re.compile(r"(?<![\w£$€.,])(?:\+|00|\(?0)[\d\s().\-]{7,20}\d(?!\w)")
+# Numbers we can't accept, such as a mobile without its country code, are still personal data.
+_BARE_NUMBER = re.compile(r"(?<![\w£$€₹.,])\d{10,15}(?![\w,]|\.\d)")
+_GROUPED_NUMBER = re.compile(r"(?<![\w£$€₹.,])(?=(?:\D{0,2}\d){9,15}(?!\w))\(?\d{2,5}(?:[ .()\-]{1,2}\d{2,5})+(?!\w)|"
+                             r"(?<![\w£$€₹.,])\d{9}(?!\w)")
 
 _UNITS = {"k": 1_000, "thousand": 1_000, "grand": 1_000, "m": 1_000_000, "mn": 1_000_000,
           "mil": 1_000_000, "mill": 1_000_000, "million": 1_000_000, "millions": 1_000_000,
@@ -123,6 +127,12 @@ def clean_wish(text: str | None) -> str | None:
     return wish[:100] if re.search(r"\d", wish) or _words(wish) - _ANY_HOME else None
 
 
-def mask_contacts(text: str) -> str:
-    """Hide emails and phone numbers before text reaches the LLM, memory or logs."""
-    return _PHONE.sub("[PHONE]", _EMAIL.sub("[EMAIL]", text))
+def mask_contacts(text: str, asked_for_contact: bool = False) -> str:
+    """Hide emails and phone numbers before text reaches the LLM, memory or logs.
+
+    Spaced-out numbers without a leading 0 or + are hidden only when the bot asked for contact
+    details. Anywhere else, "90000 95000" may be a budget range.
+    """
+    text = _PHONE.sub("[PHONE]", _EMAIL.sub("[EMAIL]", text))
+    text = _BARE_NUMBER.sub("[PHONE]", text)
+    return _GROUPED_NUMBER.sub("[PHONE]", text) if asked_for_contact else text
