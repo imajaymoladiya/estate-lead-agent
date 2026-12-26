@@ -2,9 +2,9 @@
 import pytest
 from langchain_core.messages import AIMessage
 
-from estate_lead_agent.agents.assistant import SideQuestionAgent, is_grounded
+from estate_lead_agent.agents.assistant import SideQuestionAgent, is_grounded, split_question
 from estate_lead_agent.agents.understanding import Reader, Understanding
-from estate_lead_agent.messages import NOT_IN_DATA, Step
+from estate_lead_agent.messages import NOT_IN_DATA, PARTLY_IN_DATA, Step
 from estate_lead_agent.stores.faq import FaqHit
 
 FEE = "Our standard sole-agency fee is 1.5% of the agreed sale price plus VAT."
@@ -104,6 +104,55 @@ def test_which_postcodes_question(properties):
 def test_a_vague_no_answer_becomes_the_office_number(properties):
     vague = "The available information does not specify the types of properties currently listed."
     assert ask(properties, call(), AIMessage(vague)) == NOT_IN_DATA
+
+
+@pytest.mark.parametrize("text, parts", [
+    ("which is the nearest tube station to your Chelsea office, and what are its hours?",
+     ["which is the nearest tube station to your Chelsea office?", "what are its hours?"]),
+    ("What are your fees? Do you accept bitcoin?", ["What are your fees?", "Do you accept bitcoin?"]),
+    ("what are your fees and do you accept bitcoin", ["what are your fees?", "do you accept bitcoin?"]),
+    ("What are your fees?", ["What are your fees?"]), ("Where and when do you open?", ["Where and when do you open?"]),
+    ("Do you cover Kew and Richmond?", ["Do you cover Kew and Richmond?"]),
+    ("I'm selling a flat and what are your fees?", ["I'm selling a flat and what are your fees?"]),
+])
+def test_splitting_a_message_into_questions(text, parts):
+    assert split_question(text) == parts
+
+
+TWO_PARTS = "What are your fees and do you accept bitcoin?"
+
+
+@pytest.mark.parametrize("replies", [
+    [call(), AIMessage("We charge 1.5% plus VAT. NOT_IN_DATA")],
+    [call(), AIMessage("We charge 1.5% plus VAT. We do not have information regarding bitcoin payments.")],
+    [call(), AIMessage("NOT_IN_DATA"),  # gives up on the whole message, so each part is asked separately
+     call(), AIMessage("We charge 1.5% plus VAT."), call(), AIMessage("NOT_IN_DATA")],
+    [call(), AIMessage("NOT_IN_DATA"),  # Gemini adds the marker even when asked for the known part only
+     call(), AIMessage("We charge 1.5% plus VAT. NOT_IN_DATA"), call(), AIMessage("NOT_IN_DATA")],
+])
+def test_the_known_part_of_a_two_part_question_is_answered(properties, replies):
+    agent = SideQuestionAgent([FakeModel(*replies)], FakeFaq(), properties)
+    assert agent.answer(TWO_PARTS, []) == f"We charge 1.5% plus VAT. {PARTLY_IN_DATA}"
+
+
+def test_a_partial_answer_with_an_invented_figure_is_not_used(properties):
+    model = FakeModel(call(), AIMessage("We charge 9% plus VAT. NOT_IN_DATA"),
+                      call(), AIMessage("NOT_IN_DATA"), call(), AIMessage("NOT_IN_DATA"))
+    assert SideQuestionAgent([model], FakeFaq(), properties).answer(TWO_PARTS, []) == NOT_IN_DATA
+
+
+def test_a_two_part_question_without_an_llm(properties):
+    faq = FakeFaq()
+    faq.search = lambda query, k: [FaqHit("fees", FEE, 0.8)] if query == "What are your fees?" else []
+    agent = SideQuestionAgent([], faq, properties)
+    assert agent.answer(TWO_PARTS, []) == f"{FEE} {PARTLY_IN_DATA}"
+    assert agent.answer("Do you accept bitcoin and do you sell boats?", []) == NOT_IN_DATA
+
+
+def test_a_follow_up_part_is_not_guessed_without_an_llm(properties):
+    faq = FakeFaq()  # would match anything, for example another branch's hours
+    reply = SideQuestionAgent([], faq, properties).answer("What are your fees and what are its hours?", [])
+    assert reply == f"{FEE} {PARTLY_IN_DATA}"
 
 
 def test_provider_failure_falls_back_to_the_faq_text(properties):

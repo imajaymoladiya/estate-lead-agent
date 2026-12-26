@@ -118,6 +118,7 @@ transcripts/            sample conversations
 - **Fixed wording for the flow, LLM wording for side questions.** The brief asks for the flow "to the letter", so its questions and closings are constants. This is less chatty, but always correct.
 - **Two agentic steps, not one free agent.** The reader fills a schema through a tool call. The side-question agent chooses between `search_faq`, `lookup_property`, `available_homes` and `postcodes_in_area`. A single free agent would be more flexible but could skip a check.
 - **Answers are checked against their source.** If a generated answer contains any figure that is not in the tool results, it is discarded. The matching FAQ is quoted instead, or the office number is given.
+- **Two-part questions keep the part we can answer.** If the whole message gets no answer, each part is asked separately. The office number is given for the rest.
 - **Values must have been typed.** A postcode, budget or name from the LLM is ignored if it is not in the visitor's message.
 - **Few LLM calls.** Clear answers ("no", "£1.5m", "SW3 3RB") are read by Python. This is faster and saves quota: Groq's free tier allowed my account 100 requests a day per model.
 - **ONNX instead of PyTorch** for the same MiniLM model, for a much smaller install. PyTorch was also blocked by Windows Smart App Control on my machine, which is why `rpds-py` is pinned too.
