@@ -374,3 +374,11 @@ def test_a_crash_keeps_the_conversation(buyer, monkeypatch):
     assert OFFICE_NUMBER in buyer.say("no")
     monkeypatch.undo()
     assert buyer.say("no") == Q[Step.NEW_OR_RESALE]
+
+
+def test_invalid_postcode_is_explained_even_if_the_llm_repeats_the_intent(chat):
+    chat.say("I want to sell my property")
+    chat.say("Ajay")
+    reply = chat.say("380001", intent="sell", postcode_text="380001")
+    assert reply == "Sorry, I need a full UK postcode, such as GU5 7AQ. What is your postcode?"
+    assert chat.say("GU5 7AQ").endswith(Q[Step.PHONE])
