@@ -482,3 +482,12 @@ def test_a_postcode_inside_a_question_is_not_the_answer(buyer):
     question = "Is your office at SW3 4RR open?"
     assert buyer.say(question, side_question=question).endswith(Q[Step.BUYER_POSTCODE])
     assert buyer.state["postcode"] is None
+
+
+def test_a_rejected_email_is_not_seen_by_the_llm_or_saved_in_the_chat(chat):
+    for message in ("sell", "Dana", "GU5 7AQ", "07700 900123"):
+        chat.say(message)
+    assert "valid email address" in chat.say("my email address is dana.smith@gmail")
+    assert "dana.smith" not in str(chat.reader.seen) + str(chat.state)
+    assert "within 24 hours" in chat.say("dana.smith@gmail.com")
+    assert chat.leads[0]["email"] == "dana.smith@gmail.com"
