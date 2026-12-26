@@ -148,6 +148,18 @@ def test_lane_d_not_covered_can_try_another_postcode(chat):
     assert chat.say("what about GU5 7AQ").endswith(Q[Step.PHONE])
 
 
+@pytest.mark.parametrize("number", ["9876543210", "98765 43210"])
+def test_a_rejected_phone_number_is_not_saved_in_the_chat(chat, number):
+    chat.say("I want to sell my property")
+    chat.say("Ajay")
+    chat.say("GU5 7AQ")
+    assert chat.say(number).startswith("Sorry, that doesn't look like a valid phone number.")
+    assert number not in str(chat.state) and not any(number in m for m in chat.reader.seen)
+    saved = b"".join(f.read_bytes() for f in chat.service._settings.var_dir.glob("sessions.sqlite*"))
+    assert b"seller_postcode" in saved and number.encode() not in saved
+    assert chat.say("+91 " + number).endswith(Q[Step.EMAIL])
+
+
 def test_side_question_resumes_the_same_step_everywhere(buyer):
     for answer, question in [("no", Q[Step.SPECIFIC]), ("resale", Q[Step.NEW_OR_RESALE]), ("400k", Q[Step.BUDGET]),
                              ("SW10 9RR", Q[Step.BUYER_POSTCODE]), ("07700 900123", Q[Step.PHONE]),

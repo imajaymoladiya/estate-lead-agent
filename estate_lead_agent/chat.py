@@ -77,10 +77,11 @@ class ChatService:
             contact = {}
             if before["qualified"]:
                 contact = {"phone": parse_phone(message), "email": parse_email(message)}
+            masked = mask_contacts(message, asked_for_contact=before["step"] in (Step.PHONE, Step.EMAIL))
             usage = UsageMetadataCallbackHandler()
             started = time.perf_counter()
             try:
-                after = self._graph.invoke({"message": mask_contacts(message), "contact": contact},
+                after = self._graph.invoke({"message": masked, "contact": contact},
                                            {**self._config(session_id), "callbacks": [usage]})
             except Exception:
                 log.exception("Turn failed")
