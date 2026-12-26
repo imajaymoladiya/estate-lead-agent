@@ -42,7 +42,7 @@ SCENARIOS = {
         ("no", [KIND]),
         ("I'd prefer an older place that's been lived in", [BUDGET]),
         ("no more than 600 grand", [POSTCODE]),
-        ("sw10", ["full UK postcode"]),
+        ("sw10", ["I search by full postcode", "SW10 9RR"]),
         ("sw109rr", ["Flat 8, 125 Markham Square", "£550,000", "!Flat 8, 54", PHONE]),
         ("+44 7700 900456", [EMAIL]),
         ("marcus@example.com", [DONE]),
