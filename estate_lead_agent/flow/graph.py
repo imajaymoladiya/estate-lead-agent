@@ -23,6 +23,7 @@ from .parsing import (
     clean_name,
     clean_wish,
     is_filler,
+    is_manipulation,
     is_wish,
     parse_budget,
     parse_postcode,
@@ -122,6 +123,8 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
 
     def understand(state: ChatState) -> dict:
         step = Step(state["step"])
+        if is_manipulation(state["message"]):  # nothing in it is used, whichever model is running
+            return {"read": Understanding(off_topic=True).model_dump(), "replies": [], "failed_step": None, "done": False}
         u = reader.read(state["message"], step, state["history"])
         # Safety nets for details a smaller model may miss.
         named = properties.named_in(state["message"]) if step in _CHOOSING_STEPS else None
