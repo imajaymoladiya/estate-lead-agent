@@ -75,6 +75,7 @@ OFF_TOPIC = (
     "Sorry, I can only help with buying or selling a home and with questions about Ashcombe & Rowe Estates."
 )
 NOT_IN_DATA = f"Sorry, I don't have that information. Please call our office on {OFFICE_NUMBER} and the team can help."
+PARTLY_IN_DATA = f"I don't have the rest of that information, but our office can help on {OFFICE_NUMBER}."
 
 _CLOSING = f"You can reach our office on {OFFICE_NUMBER}. Goodbye."
 CLOSINGS = {
