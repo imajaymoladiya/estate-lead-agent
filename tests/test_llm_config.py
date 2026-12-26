@@ -4,13 +4,13 @@ import dataclasses
 import httpx
 import pytest
 
-from estate_lead_agent.agents.llm import ConfigError, check_access, create_models
+from estate_lead_agent.agents.llm import ConfigError, check_access, check_backup, create_models
 from estate_lead_agent.config import load_settings
 
 
 def settings(provider="groq", model="good-model", key="k", base_url=None):
     return dataclasses.replace(load_settings(), llm_provider=provider, llm_model=model, llm_api_key=key,
-                               llm_base_url=base_url)
+                               llm_base_url=base_url, llm_fallback_model=None, backup_provider=None)
 
 
 @pytest.fixture
@@ -68,3 +68,26 @@ def test_missing_key_and_unknown_provider():
         create_models(settings(key=""))
     with pytest.raises(ConfigError, match="Unknown LLM_PROVIDER"):
         create_models(settings("acme"))
+
+
+def with_backup(**changes):
+    return dataclasses.replace(settings(), backup_provider="gemini", backup_model="gemini-x", backup_api_key="g",
+                               **changes)
+
+
+def test_backup_provider_comes_last_and_uses_its_own_key():
+    models = create_models(with_backup())
+    assert [type(m).__name__ for m in models] == ["ChatGroq"] * 3 + ["ChatGoogleGenerativeAI"]
+    assert models[-1].google_api_key.get_secret_value() == "g"
+    assert models[0].groq_api_key.get_secret_value() == "k"
+    assert [m.max_retries for m in models] == [0, 0, 0, 2]
+
+
+def test_none_turns_every_fallback_off():
+    assert len(create_models(with_backup(llm_fallback_model="none"))) == 1
+
+
+def test_a_wrong_backup_key_is_reported_but_does_not_stop_the_bot(provider_replies, caplog):
+    provider_replies(400, {"error": {"message": "API key not valid."}})
+    check_backup(with_backup())
+    assert "backup provider will not work" in caplog.text

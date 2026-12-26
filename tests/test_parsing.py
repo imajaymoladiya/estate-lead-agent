@@ -58,6 +58,17 @@ def test_contacts_are_masked_but_prices_and_postcodes_are_not():
     assert mask_contacts(text) == "I'm at [EMAIL] or [PHONE], budget £1,500,000 in GU5 7AQ"
 
 
+@pytest.mark.parametrize("text, asked, hidden", [
+    ("9876543210", False, True), ("call 919876543210 please", False, True), ("9876543210.", False, True),
+    ("98765 43210", True, True), ("987-654-3210", True, True), ("(987) 654-3210", True, True),
+    ("1500000", True, False), ("1,500,000", True, False), ("1000000 1500000", True, False),
+    ("£1000000-£1500000", True, False), ("90000 95000", False, False), ("GU5 7AQ", True, False),
+])
+def test_numbers_we_cannot_accept_are_still_hidden(text, asked, hidden):
+    assert ("[PHONE]" in mask_contacts(text, asked)) is hidden
+    assert hidden or mask_contacts(text, asked) == text
+
+
 @pytest.mark.parametrize("text, expected", [
     ("priya", "Priya"), ("Anne-Marie O'Neil", "Anne-Marie O'Neil"), ("José", "José"), ("Dr. Li", "Dr. Li"),
     ("12", None), ("", None), (None, None), ("x" * 50, None), ("<script>", None), ("hello", None),

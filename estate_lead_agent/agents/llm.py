@@ -1,4 +1,5 @@
 """Creates chat models for the configured provider."""
+import dataclasses
 import logging
 
 import httpx
@@ -54,13 +55,25 @@ def _create(settings: Settings, model: str, max_retries: int) -> BaseChatModel:
     raise ConfigError(f"Unknown LLM_PROVIDER '{provider}'")
 
 
+def _backup(settings: Settings) -> Settings | None:
+    """The same settings pointed at the second provider, if one is configured."""
+    if settings.llm_fallback_model == "none" or not (settings.backup_provider and settings.backup_model):
+        return None
+    return dataclasses.replace(settings, llm_provider=settings.backup_provider, llm_model=settings.backup_model,
+                               llm_api_key=settings.backup_api_key, llm_base_url=None, backup_provider=None)
+
+
 def create_models(settings: Settings) -> list[BaseChatModel]:
-    """The main model, then the fallbacks, tried in order after an error or rate limit."""
+    """The main model, its fallbacks, then the second provider: tried in order after an error or rate limit."""
     fallbacks = settings.llm_fallback_model or _DEFAULT_FALLBACKS.get(settings.llm_provider, "")
     names = [settings.llm_model, *(n.strip() for n in fallbacks.split(",") if n.strip() not in ("", "none"))]
-    names = list(dict.fromkeys(names))
+    chain = [(settings, name) for name in dict.fromkeys(names)]
+    backup = _backup(settings)
+    if backup:
+        chain.append((backup, backup.llm_model))
     # Switching model is faster than waiting, so only the last one retries.
-    return [_create(settings, name, max_retries=2 if name == names[-1] else 0) for name in names]
+    last = len(chain) - 1
+    return [_create(source, name, max_retries=2 if i == last else 0) for i, (source, name) in enumerate(chain)]
 
 
 def check_access(settings: Settings) -> None:
@@ -99,3 +112,13 @@ def check_access(settings: Settings) -> None:
         names = {m.get("id") for m in response.json().get("data") or []}
         if names and not names & {model, f"{model}:latest"}:
             raise missing
+
+
+def check_backup(settings: Settings) -> None:
+    """A wrong backup setting is reported, but doesn't stop a bot whose main model works."""
+    backup = _backup(settings)
+    if backup:
+        try:
+            check_access(backup)
+        except ConfigError as error:
+            log.error("The backup provider will not work (BACKUP_LLM_... in .env): %s", error)

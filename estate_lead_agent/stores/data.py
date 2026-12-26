@@ -91,7 +91,7 @@ class PropertyStore:
         parts = []
         for category in (NEW_BUILD, RESALE):
             prices = [p.price_gbp for p in self.all if p.available and p.listing_category == category]
-            parts.append(f"{len(prices)} {category.replace('_', '-')} homes from £{min(prices):,}")
+            parts.append(f"{len(prices)} {category.replace('_', '-')} homes from £{min(prices):,} to £{max(prices):,}")
         return f"We currently have {' and '.join(parts)}, across London, Surrey and Oxford."
 
     def overview(self) -> str:
@@ -104,8 +104,10 @@ class PropertyStore:
                 group = [p for p in homes if p.property_type == kind]
                 beds = sorted({p.bedrooms for p in group})
                 parts.append(f"{kind}: {len(group)} available, {beds[0]} to {beds[-1]} bedrooms, "
-                             f"from £{min(p.price_gbp for p in group):,}")
-            lines.append(f"{category.replace('_', '-')} homes: {'; '.join(parts)}")
+                             f"£{min(p.price_gbp for p in group):,} to £{max(p.price_gbp for p in group):,}")
+            lines.append(f"{category.replace('_', '-')} homes: {len(homes)} available, priced from "
+                         f"£{min(p.price_gbp for p in homes):,} to £{max(p.price_gbp for p in homes):,}. "
+                         f"By type: {'; '.join(parts)}")
         areas = ", ".join(sorted({p.branch for p in self.all if p.available}))
         return "\n".join(lines) + f"\nBranch areas with available homes: {areas}"
 

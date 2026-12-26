@@ -4,7 +4,7 @@ An AI agent that chats with visitors of **Ashcombe & Rowe Estates** (a fictional
 
 **The main idea: the LLM understands language, and Python makes every decision.** The LLM never decides who qualifies, so nobody can talk it out of the rules.
 
-Developed and tested with **Groq** and **`openai/gpt-oss-120b`**, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as fallbacks. OpenAI, Gemini, OpenRouter, Cerebras, Mistral and Ollama can be selected through `.env`, but I have not run those.
+Developed and tested with **Groq** and **`openai/gpt-oss-120b`**, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as fallbacks. **Gemini** `gemini-3.5-flash-lite` is tested as an optional second provider. OpenAI, OpenRouter, Cerebras, Mistral and Ollama can be selected through `.env`, but I have not run those.
 
 ## Setup
 
@@ -26,6 +26,7 @@ Put your key in `.env`:
 | `LLM_API_KEY` | your key | Yes |
 | `LLM_BASE_URL` | custom endpoint | No |
 | `LLM_FALLBACK_MODEL` | comma-separated models of the same provider | No |
+| `BACKUP_LLM_PROVIDER`, `BACKUP_LLM_MODEL`, `BACKUP_LLM_API_KEY` | `gemini`, `gemini-3.5-flash-lite`, its key | No: a second provider, used only when every model above fails |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | `local`, `sentence-transformers/all-MiniLM-L6-v2` | No |
 | `EMBEDDING_API_KEY` | only for `openai` or `gemini` embeddings | No |
 
@@ -142,7 +143,7 @@ transcripts/            sample conversations
 | Invented answers | Tools required, figures checked against the source, minimum search score | Check wording as well as figures |
 | Personal data | Phone and email are stored only after qualifying, and are masked before the LLM, session memory and logs | Encryption, automatic deletion after a set time, consent record |
 | Data deletion requests | `DELETE /sessions/{id}` erases a conversation | Deleting leads as well, with an audit trail |
-| Provider outage or rate limit | Fallback models, then keyword rules, so the flow still works without an LLM | A second provider, alerts |
+| Provider outage or rate limit | Fallback models, then an optional second provider, then keyword rules, so the flow still works without an LLM | Alerts |
 | Abuse and cost | Message length limit, 30 requests a minute per address, token log per turn | Shared limiter (Redis), CAPTCHA, daily budget |
 | Fake contact details | Format checks | One-time code by SMS or email |
 | Duplicate or lost leads | One row per journey, safe to retry | CRM integration with a retry queue |

@@ -260,7 +260,10 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             Step.BUYER_POSTCODE: postcode, Step.SELLER_POSTCODE: postcode,
             Step.PHONE: new.get("phone"), Step.EMAIL: new.get("email"),
         }
-        if step in answered and not answered[step] and not u.side_question and not journey_info:
+        # Repeating a known detail ("sell" again) is not progress, so an invalid answer still gets explained.
+        progress = any(current(key) != state[key] for key in
+                       ("intent", "category", "specific", "property_query", "budget", "postcode"))
+        if step in answered and not answered[step] and not u.side_question and not progress:
             new["failed_step"] = step.value
         return new
 
