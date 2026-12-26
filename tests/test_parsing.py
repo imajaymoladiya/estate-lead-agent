@@ -12,6 +12,7 @@ from estate_lead_agent.flow.parsing import (
     parse_phone,
     parse_postcode,
     postcode_answer,
+    stated_intent,
 )
 
 
@@ -69,6 +70,16 @@ def test_contacts_are_masked_but_prices_and_postcodes_are_not():
 def test_numbers_we_cannot_accept_are_still_hidden(text, asked, hidden):
     assert ("[PHONE]" in mask_contacts(text, asked)) is hidden
     assert hidden or mask_contacts(text, asked) == text
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("actually I'd rather buy a new build", "buy"), ("I’m looking to buy now", "buy"), ("we want to sell instead", "sell"),
+    ("I've decided to sell. What are your fees?", "sell"), ("I don't want to buy", None),
+    ("I want to sell before I buy", None), ("Do I want to buy first?", None), ("my neighbour wants to buy it", None),
+    ("it's a new build", None),
+])
+def test_stated_intent(text, expected):
+    assert stated_intent(text) == expected
 
 
 @pytest.mark.parametrize("text, expected", [

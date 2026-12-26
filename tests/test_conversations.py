@@ -329,6 +329,28 @@ def test_switch_from_buying_to_selling_keeps_name_but_not_postcode(buyer):
     assert buyer.state["name"] == "Priya" and buyer.state["category"] is None
 
 
+def test_switching_to_buying_works_when_the_llm_misses_the_intent(chat):
+    chat.say("I want to sell")
+    chat.say("Dana")
+    reply = chat.say("actually I'd rather buy a new build, budget 1.2 million",
+                     listing_category="new_build", budget_text="1.2 million")
+    assert reply == Q[Step.SPECIFIC]
+    assert chat.say("no") == Q[Step.BUYER_POSTCODE]
+    assert (chat.state["category"], chat.state["budget"]) == ("new_build", 1_200_000)
+
+
+def test_switching_to_selling_works_when_the_llm_misses_the_intent(buyer):
+    assert buyer.say("Actually I want to sell my flat", declined=False) == Q[Step.SELLER_POSTCODE]
+
+
+def test_a_seller_describing_a_new_build_stays_a_seller(chat):
+    chat.say("I want to sell")
+    chat.say("Dana")
+    assert chat.say("it's a new build, GU5 7AQ", listing_category="new_build",
+                    postcode_text="GU5 7AQ").endswith(Q[Step.PHONE])
+    assert chat.state["intent"] == "sell"
+
+
 def test_lowering_the_budget_after_qualifying_disqualifies(buyer):
     for answer in ("no", "new-build", "2m", "SW3 3RB"):
         buyer.say(answer)
