@@ -65,7 +65,7 @@ class Chat:
 
 @pytest.fixture
 def chat(tmp_path, properties, seller_postcodes):
-    settings = dataclasses.replace(load_settings(), var_dir=tmp_path)
+    settings = dataclasses.replace(load_settings(), var_dir=tmp_path, backup_provider=None)
     reader = ScriptedReader()
     service = ChatService(reader, FakeAssistant(), properties, seller_postcodes,
                           LeadStore(tmp_path / "leads.sqlite"), settings)
