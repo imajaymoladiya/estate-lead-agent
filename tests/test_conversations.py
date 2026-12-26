@@ -211,6 +211,40 @@ def test_a_question_about_a_property_in_the_first_message_is_answered(chat):
     assert "£6,960,000" in chat.say("Li")
 
 
+# How the models really read this question, including one that wrongly reports a wish to buy.
+@pytest.mark.parametrize("reading", [
+    {"property_query": "Willow Cottage", "wants_property": True, "side_question": "Is Willow Cottage still available?"},
+    {"property_query": "Willow Cottage", "wants_property": True},
+    {"property_query": "Is Willow Cottage still available?"},
+])
+def test_asking_about_a_property_mid_journey_returns_to_the_same_step(chat, reading):
+    message = "Is Willow Cottage still available?"
+    chat.say("I want to sell")
+    chat.say("Dana")
+    assert chat.say(message, **reading) == f"[answer to: {message}]\n\n{Q[Step.SELLER_POSTCODE]}"
+    assert chat.state["intent"] == "sell" and not chat.state["qualified"]
+    assert chat.say("GU5 7AQ").endswith(Q[Step.PHONE])
+    assert chat.say(message, **reading) == f"[answer to: {message}]\n\n{Q[Step.PHONE]}"
+
+
+def test_a_buyer_asking_about_a_property_keeps_their_search(buyer):
+    for answer in ("no", "new-build", "1.2m"):
+        buyer.say(answer)
+    reply = buyer.say("How many bedrooms does Willow Cottage have?", property_query="Willow Cottage", wants_property=True)
+    assert reply.endswith(Q[Step.BUYER_POSTCODE])
+    assert (buyer.state["category"], buyer.state["property_id"]) == ("new_build", None)
+
+
+@pytest.mark.parametrize("message", [
+    "Actually, can I view Willow Cottage?", "Is Willow Cottage available? I'd like to buy it", "Willow Cottage please",
+])
+def test_wanting_a_property_mid_journey_still_starts_lane_c(buyer, message):
+    for answer in ("no", "resale", "7m"):
+        buyer.say(answer)
+    reply = buyer.say(message, property_query="Willow Cottage", wants_property=True)
+    assert "Willow Cottage is available" in reply and reply.endswith(Q[Step.PHONE])
+
+
 def test_without_an_llm_a_new_budget_after_closing_is_understood(buyer):
     for answer in ("no", "new-build", "800k"):
         buyer.say(answer)

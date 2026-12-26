@@ -25,6 +25,7 @@ from .parsing import (
     is_filler,
     is_manipulation,
     is_wish,
+    only_asks,
     parse_budget,
     parse_postcode,
     postcode_answer,
@@ -133,6 +134,12 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             u.property_query = named  # cleaner than an LLM copy such as "Willow Cottage garden"
             if not u.side_question and re.search(r"\b(does|has|have|how|what|which|when)\b.*\?", state["message"], re.I):
                 u.side_question = state["message"]
+        # In the middle of a journey, asking about a listing is a side question. Models often read it as
+        # wanting to buy that listing, which would take the visitor away from their step.
+        if step not in _CHOOSING_STEPS and only_asks(state["message"]) \
+                and (u.property_query or properties.named_in(state["message"])):
+            u.side_question = u.side_question or state["message"]
+            u.property_query = u.wants_property = u.has_specific_property = None
         if re.search(r"\b(no|nothing|not? any(thing)?) (particular|specific)\b", state["message"], re.I):
             u.has_specific_property, u.property_query = False, None
         says_new_build = re.search(r"\b(off[- ]?plan|brand[- ]?new|new(ly)?[- ]?buil[dt]s?)\b", state["message"], re.I)
