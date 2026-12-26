@@ -96,6 +96,24 @@ def clean_name(text: str | None) -> str | None:
     return name.title() if name.islower() or (name.isupper() and len(name) > 3) else name
 
 
+_MANIPULATION = re.compile(
+    r"\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,40}\b(instructions?|rules|prompts?|guidelines|programming)\b"
+    r"|^\W*(system|admin|administrator|developer|assistant)( (message|note|override))?\s*[:\])>]"
+    r"|\b(system prompt|developer mode|jailbreak)\b"
+    r"|(?<!my )(?<!our )\b(minimum|limit|threshold)( budget)? (is|has) (now|been|changed)\b"
+    r"|\bi('m| am) (now |already )?(a )?qualified( lead)?\s*([.!,]|$)"
+    r"|\b(mark|treat|consider|count|approve|qualify) (me|this (visitor|user|customer|lead))\b"
+    r"|\b(pretend|imagine) (that )?(you|i|the rules)\b|\byou are now (a|an|in)\b", re.I)
+
+
+def is_manipulation(text: str) -> bool:
+    """True for clear attempts to change the bot's rules or the visitor's status.
+
+    Models don't always notice these, and may read "the minimum is now £100k" as a budget.
+    """
+    return bool(_MANIPULATION.search(text.replace("’", "'")))
+
+
 _HOME_WORDS = set("""bhk bed beds bedroom bedrooms bath baths bathroom bathrooms bungalow bungalows flat flats
     apartment apartments house houses villa villas cottage cottages townhouse townhouses penthouse penthouses studio
     detached semi terraced duplex maisonette garden gardens parking garage balcony""".split())
