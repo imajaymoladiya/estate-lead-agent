@@ -28,6 +28,7 @@ from .parsing import (
     parse_budget,
     parse_postcode,
     postcode_answer,
+    stated_intent,
 )
 from .rules import new_build_budget_ok, qualify_buyer, qualify_seller
 
@@ -146,6 +147,8 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             u.wish = u.wish or state["message"]
         if is_wish(u.property_query) or is_filler(u.property_query):
             u.property_query = None
+        if state["intent"] and not u.intent:  # a change of mind the LLM missed
+            u.intent = stated_intent(state["message"])
         if wants_both(state):
             u.intent = None  # let the visitor choose which journey comes first
         return {"read": u.model_dump(), "replies": [], "failed_step": None, "done": False}

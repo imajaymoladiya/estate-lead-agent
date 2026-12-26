@@ -103,6 +103,25 @@ def parse_email(text: str) -> str | None:
     return email if re.fullmatch(r"[a-z]{2,}", email.rsplit(".", 1)[1]) else None
 
 
+_WANTS_TO = (r"\b(?:i|we)(?:'d| would|'m| am|'ve|'re| are| have)?(?: (?:actually|now|just|really|both|also))*"
+             r" (?:rather|want(?: to)?|like to|love to|prefer(?: to)?|need to|looking to|looking at|hoping to|"
+             r"thinking of|thinking about|going to|decided to|interested in)(?: (?:actually|now|just|instead))* ")
+_WANTS_TO_BUY = re.compile(_WANTS_TO + r"(?:buy|buying|purchase|purchasing)\b", re.I)
+_WANTS_TO_SELL = re.compile(_WANTS_TO + r"(?:sell|selling)\b", re.I)
+_BUY_WORDS = re.compile(r"\b(buy|buying|purchase|purchasing)\b", re.I)
+_SELL_WORDS = re.compile(r"\b(sell|selling|sale|sold)\b", re.I)
+
+
+def stated_intent(text: str) -> str | None:
+    """"buy" or "sell" when the visitor plainly says "I'd rather buy". None if both, or neither, are mentioned."""
+    statements = " ".join(s for s in re.split(r"(?<=[.?!])\s+", text.replace("’", "'")) if not s.endswith("?"))
+    if _WANTS_TO_BUY.search(statements) and not _SELL_WORDS.search(statements):
+        return "buy"
+    if _WANTS_TO_SELL.search(statements) and not _BUY_WORDS.search(statements):
+        return "sell"
+    return None
+
+
 _NOT_NAMES = {"hello", "hi", "hey", "hiya", "good morning", "good afternoon", "good evening", "visitor", "unknown",
               "none", "yes", "no", "thanks"}
 
