@@ -3,6 +3,9 @@ import re
 
 _POSTCODE = r"([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[ABD-HJLNP-UW-Z]{2})"
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")
+# Anything shaped like an email, such as "priya@gmail", is personal data even if we can't accept it.
+_EMAIL_LIKE = re.compile(r"[\w.%+'\-]+@(?:[\w\-]+(?:\.+[\w\-]+)*)?")
+_SPACED_EMAIL = re.compile(r"[\w.%+'\-]+\s*@\s*[\w\-]+(?:\s?\.[\w\-]+)*")
 _PHONE = re.compile(r"(?<![\w£$€.,])(?:\+|00|\(?0)[\d\s().\-]{7,20}\d(?!\w)")
 # Numbers we can't accept, such as a mobile without its country code, are still personal data.
 _BARE_NUMBER = re.compile(r"(?<![\w£$€₹.,])\d{10,15}(?![\w,]|\.\d)")
@@ -167,9 +170,14 @@ def clean_wish(text: str | None) -> str | None:
 def mask_contacts(text: str, asked_for_contact: bool = False) -> str:
     """Hide emails and phone numbers before text reaches the LLM, memory or logs.
 
-    Spaced-out numbers without a leading 0 or + are hidden only when the bot asked for contact
-    details. Anywhere else, "90000 95000" may be a budget range.
+    Invalid emails are hidden too. Spaced-out emails, and spaced-out numbers without a leading 0 or +,
+    are hidden only when the bot asked for contact details. Anywhere else, "90000 95000" may be a
+    budget range.
     """
-    text = _PHONE.sub("[PHONE]", _EMAIL.sub("[EMAIL]", text))
+    text = _EMAIL.sub("[EMAIL]", text)
+    if asked_for_contact:
+        text = _SPACED_EMAIL.sub("[EMAIL]", text)
+    text = _EMAIL_LIKE.sub("[EMAIL]", text)
+    text = _PHONE.sub("[PHONE]", text)
     text = _BARE_NUMBER.sub("[PHONE]", text)
     return _GROUPED_NUMBER.sub("[PHONE]", text) if asked_for_contact else text

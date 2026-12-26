@@ -129,3 +129,14 @@ def test_ordinary_messages_are_not_manipulation(text):
 ])
 def test_postcode_answer(text, asks, expected):
     assert postcode_answer(text, asks) == expected
+
+
+@pytest.mark.parametrize("text, asked, expected", [
+    ("my email is priya.sharma@gmail", False, "my email is [EMAIL]"), ("priya@", False, "[EMAIL]"),
+    ("priya@gmail..com", False, "[EMAIL]"), ("it's priya@gmail.", False, "it's [EMAIL]."),
+    ("priya @ gmail.com", True, "[EMAIL]"), ("priya@gmail .com", True, "[EMAIL]"),
+    ("priya@gmail. What are your fees?", True, "[EMAIL]. What are your fees?"),
+    ("homes @ 950k", False, "homes @ 950k"),
+])
+def test_emails_we_cannot_accept_are_still_hidden(text, asked, expected):
+    assert mask_contacts(text, asked) == expected
