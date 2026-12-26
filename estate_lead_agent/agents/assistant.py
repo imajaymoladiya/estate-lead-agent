@@ -18,6 +18,12 @@ _QUOTE_MIN_SCORE, _QUOTE_CLEAR_SCORE, _QUOTE_MIN_GAP = 0.7, 0.5, 0.18
 _ASKS_FOR_PERSON = re.compile(r"\b(human|real person|(speak|talk) (to|with) (some|a|an)\w*)\b", re.I)
 _ASKS_ABOUT_STOCK = re.compile(
     r"\bcheapest\b|\b(types?|kinds?) of (homes?|houses?|propert)|\b(what|which) (homes|houses|properties)\b", re.I)
+# Our listings always answer these two, so they must never end as "I don't know".
+_ASKS_TYPES = re.compile(r"\b(types?|kinds?) of (homes?|houses?|propert)", re.I)
+_ASKS_PRICE_RANGE = re.compile(
+    r"^(?!.*\b(will|rise|rising|fall|falling|average|sold)\b).*(\bprices?( range)? (is |are )?(for|of|on) "
+    r"((your|the|all|available|resale|new[- ]builds?) )*(homes|houses|properties)\b"
+    r"|\b(resale|new[- ]build|home|house|property) (homes? |houses? )?prices?\b)", re.I)
 # Some models describe the gap instead of replying NOT_IN_DATA. The visitor needs the office number.
 _ADMITS_NO_ANSWER = re.compile(
     r"(available|provided) information|(does not|doesn't|do not|don't) (specify|mention|have (that|this|any) information)",
@@ -66,7 +72,7 @@ class SideQuestionAgent:
 
         @tool
         def available_homes() -> str:
-            """Summary of the homes available now: types, bedrooms, starting prices and areas."""
+            """Summary of the homes available now: how many, types, bedrooms, price ranges and areas."""
             return properties.overview()
 
         @tool
@@ -96,6 +102,10 @@ class SideQuestionAgent:
         messages = [SystemMessage(_SYSTEM),
                     HumanMessage(f"Recent chat, for context only:\n{recent}\n\nQuestion to answer: {question}")]
         evidence: list[str] = []
+        if _ASKS_ABOUT_STOCK.search(question) or _ASKS_PRICE_RANGE.search(question):
+            # Smaller models often pick the wrong tool here, so the right data is always supplied.
+            evidence.append(self._properties.overview())
+            messages.append(HumanMessage(f"Result of available_homes:\n{evidence[0]}"))
         for _ in range(_MAX_ROUNDS):
             reply = model.invoke(messages)
             messages.append(reply)
@@ -104,7 +114,10 @@ class SideQuestionAgent:
                 if not evidence:  # it skipped the tools, so nothing backs the answer
                     return self._answer_without_llm(question)
                 if not text or "NOT_IN_DATA" in text or _ADMITS_NO_ANSWER.search(text):
-                    return NOT_IN_DATA
+                    in_listings = _ASKS_PRICE_RANGE.search(question) or _ASKS_TYPES.search(question)
+                    return self._properties.summary() if in_listings else NOT_IN_DATA
+                if _ASKS_PRICE_RANGE.search(question) and "£" not in text:  # "a wide range of prices"
+                    return self._properties.summary()
                 if not is_grounded(text, "\n".join(evidence)):
                     log.warning("Rejected an answer with figures that are not in the data")
                     return self._answer_without_llm(question)
@@ -121,7 +134,7 @@ class SideQuestionAgent:
 
     def _answer_without_llm(self, question: str) -> str:
         """Quote the best FAQ word for word, but only when it is clearly the right one."""
-        if _ASKS_ABOUT_STOCK.search(question):
+        if _ASKS_ABOUT_STOCK.search(question) or _ASKS_PRICE_RANGE.search(question):
             return self._properties.summary()
         if re.search(r"\b(which|what|list|all)\b.*\bpost ?codes\b", question, re.I):
             return f"We currently have homes for sale in these postcode districts. {self._properties.districts()}."

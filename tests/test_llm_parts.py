@@ -83,9 +83,8 @@ def test_available_homes_tool(properties):
 def test_stock_question_without_an_llm(properties):
     agent = SideQuestionAgent([], FakeFaq(0), properties)
     assert agent.answer("What types of properties do you have?", []) == (
-        "We currently have 95 new-build homes from £1,010,000 and 77 resale homes from "
-        f"£{min(p.price_gbp for p in properties.all if p.available and p.listing_category == 'resale'):,}, "
-        "across London, Surrey and Oxford.")
+        "We currently have 95 new-build homes from £1,010,000 to £7,350,000 and 77 resale homes from "
+        "£265,000 to £6,960,000, across London, Surrey and Oxford.")
 
 
 @pytest.mark.parametrize("best, second, quoted", [(0.63, 0.57, False), (0.55, 0.34, True), (0.75, 0.74, True)])
@@ -127,3 +126,28 @@ def test_reader_uses_keyword_rules_when_the_model_returns_nothing():
 def test_reader_uses_keyword_rules_when_every_model_fails():
     reader = Reader([FakeModel(RuntimeError("down")), FakeModel(RuntimeError("down"))])
     assert reader.read("I would like to sell my house", Step.HOME, []).intent == "sell"
+
+
+@pytest.mark.parametrize("question, about_stock", [
+    ("what is price for resale homes>", True), ("What's the price range of your new-build homes?", True),
+    ("resale prices?", True), ("Will house prices fall next year?", False),
+    ("What is the average house price in London?", False), ("How much do you charge to sell homes?", False),
+])
+def test_price_questions_are_answered_from_the_listings(properties, question, about_stock):
+    gives_up = FakeModel(call("available_homes"), AIMessage("NOT_IN_DATA"))
+    for models in ([gives_up], []):  # the model misses the answer, or there is no model
+        reply = SideQuestionAgent(models, FakeFaq(0), properties).answer(question, [])
+        assert reply == NOT_IN_DATA if not about_stock else "£265,000 to £6,960,000" in reply
+
+
+@pytest.mark.parametrize("question, reply", [
+    ("what type of properties you have ?", "NOT_IN_DATA"),
+    ("what is price for resale homes", "Resale homes are priced across a wide range."),
+])
+def test_a_weak_answer_about_our_homes_is_replaced_by_the_listings(properties, question, reply):
+    agent = SideQuestionAgent([FakeModel(AIMessage(reply))], FakeFaq(0), properties)
+    assert "£265,000 to £6,960,000" in agent.answer(question, [])
+
+
+def test_the_homes_tool_gives_price_ranges(properties):
+    assert "resale homes: 77 available, priced from £265,000 to £6,960,000" in properties.overview()
