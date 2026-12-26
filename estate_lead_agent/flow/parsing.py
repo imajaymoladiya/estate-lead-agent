@@ -27,6 +27,25 @@ def parse_postcode(text: str) -> str | None:
     return " ".join(found[-1]) if found else None
 
 
+_ANSWERS_WITH_POSTCODE = re.compile(
+    r"^\W*(?:(?:ok|okay|sure|yes|it'?s|it is|its|my|our|the|post ?code|house|home|property|is|in|at|near|around|"
+    rf"i'?m|we'?re|try|maybe|so)\W+)*{_POSTCODE}(?![A-Z\d])", re.I)
+
+
+def postcode_answer(text: str, asks_something: bool) -> str | None:
+    """The postcode given in reply to our postcode question, even if the LLM missed it.
+
+    If the message also asks something, the postcode must open a sentence, as in "GU5 7AQ. How long
+    does it take?". In "Is your office at SW3 4RR open?" it is part of the question instead.
+    """
+    if not asks_something:
+        return parse_postcode(text)
+    for part in re.split(r"(?<=[.?!,;])\s+", text.replace("’", "'")):
+        if _ANSWERS_WITH_POSTCODE.search(part) and not re.match(r"\W*(is|in|at|near|around)\b.*\?", part, re.I):
+            return parse_postcode(part)
+    return None
+
+
 def parse_budget(text: str) -> int | None:
     """Return a budget in pounds. For a range, return the upper figure."""
     t = (text or "").lower()
