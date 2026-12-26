@@ -133,6 +133,19 @@ def is_manipulation(text: str) -> bool:
     return bool(_MANIPULATION.search(text.replace("’", "'")))
 
 
+_QUESTION = re.compile(
+    r"\?|^\W*(is|are|does|do|did|has|have|how|what|what's|which|when|where|who|why|tell me)\b", re.I)
+_WANTS_LISTING = re.compile(
+    r"\b(want|love|interested|buy|buying|purchase|view|viewing|visit|see|book|offer|go for|take)\b"
+    r"|\b(i|we)('d| would) (like|prefer|rather)\b", re.I)
+
+
+def only_asks(text: str) -> bool:
+    """True for a question that shows no wish to buy or view, such as "Is Willow Cottage still available?"."""
+    text = text.replace("’", "'")
+    return bool(_QUESTION.search(text)) and not _WANTS_LISTING.search(text)
+
+
 _HOME_WORDS = set("""bhk bed beds bedroom bedrooms bath baths bathroom bathrooms bungalow bungalows flat flats
     apartment apartments house houses villa villas cottage cottages townhouse townhouses penthouse penthouses studio
     detached semi terraced duplex maisonette garden gardens parking garage balcony""".split())
