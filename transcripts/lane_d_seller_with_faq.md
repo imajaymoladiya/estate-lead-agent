@@ -12,7 +12,7 @@
 
 **Visitor:** before that, what are your fees?
 
-**Bot:** Our standard sole‑agency fee is 1.5% of the agreed sale price plus VAT. Multi‑agency is 2.25% plus VAT. There are no upfront costs; you pay only when your sale completes.  
+**Bot:** Our standard sole‑agency fee is 1.5% of the agreed sale price plus VAT, and multi‑agency is 2.25% plus VAT. There are no upfront costs; you pay only when your sale completes.  
   
 What is your postcode?
 
@@ -24,7 +24,7 @@ Can I get your phone number?
 
 **Visitor:** why do you need my number?
 
-**Bot:** Sorry, I don't have that information. Please call our office on 020 7946 0100 and the team can help.  
+**Bot:** We only use your details to respond to your enquiry, and our team needs them to call you back. If you'd rather call us, the office number is 020 7946 0100.  
   
 Can I get your phone number?
 

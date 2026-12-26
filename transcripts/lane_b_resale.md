@@ -30,7 +30,7 @@ Are you looking to buy or sell a home?
 
 **Visitor:** sw10
 
-**Bot:** Sorry, I need a full UK postcode, such as GU5 7AQ. What is the postcode of your location of interest?
+**Bot:** I search by full postcode. Around there we have homes at SW10 2FE, SW10 6AA, SW10 9RR. Which postcode would you like?
 
 **Visitor:** sw109rr
 

@@ -24,7 +24,7 @@ Are you looking for a new-build or a resale home?
 
 **Visitor:** around one and a half million. do you charge buyers anything?
 
-**Bot:** No. We do not charge buyers any fees.  
+**Bot:** No, we do not charge buyers any fees.  
   
 What is the postcode of your location of interest?
 
