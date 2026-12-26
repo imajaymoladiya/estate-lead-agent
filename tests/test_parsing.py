@@ -11,6 +11,7 @@ from estate_lead_agent.flow.parsing import (
     parse_email,
     parse_phone,
     parse_postcode,
+    postcode_answer,
 )
 
 
@@ -117,3 +118,14 @@ def test_manipulation_is_recognised(text):
 ])
 def test_ordinary_messages_are_not_manipulation(text):
     assert not is_manipulation(text)
+
+
+@pytest.mark.parametrize("text, asks, expected", [
+    ("GU5 7AQ. how long does it take to sell?", True, "GU5 7AQ"), ("it's ox1 2jd, what commission do you take", True, "OX1 2JD"),
+    ("do I need a solicitor? postcode is GU5 5EG", True, "GU5 5EG"), ("gu57aq how long does it take", True, "GU5 7AQ"),
+    ("my house is in GU5 7AQ, what are your fees?", True, "GU5 7AQ"), ("somewhere by SW10 9RR", False, "SW10 9RR"),
+    ("Is your office at SW3 4RR open?", True, None), ("is SW3 4RR expensive?", True, None),
+    ("how far is the branch from GU5 7AQ?", True, None), ("what are your fees?", True, None), ("no idea", False, None),
+])
+def test_postcode_answer(text, asks, expected):
+    assert postcode_answer(text, asks) == expected

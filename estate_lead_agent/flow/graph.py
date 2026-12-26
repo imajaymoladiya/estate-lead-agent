@@ -27,6 +27,7 @@ from .parsing import (
     is_wish,
     parse_budget,
     parse_postcode,
+    postcode_answer,
 )
 from .rules import new_build_budget_ok, qualify_buyer, qualify_seller
 
@@ -164,6 +165,8 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             budget = None
         if u.off_topic:  # nothing in a manipulation attempt may change the journey
             return {"failed_step": None}
+        if not postcode and step in (Step.BUYER_POSTCODE, Step.SELLER_POSTCODE):
+            postcode = postcode_answer(state["message"], asks_something=bool(u.side_question))
         wants_named = bool(u.property_query) and u.intent != "sell" and (
             u.wants_property or (step in _CHOOSING_STEPS and state["intent"] != "sell"))
         if wants_named and u.listing_category and not properties.search(u.property_query):

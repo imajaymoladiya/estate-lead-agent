@@ -407,3 +407,22 @@ def test_values_in_a_manipulation_attempt_are_never_used(buyer, message, amount)
     assert reply == f"{OFF_TOPIC}\n\n{Q[Step.BUDGET]}"
     assert buyer.state["budget"] is None and not buyer.state["qualified"]
     assert buyer.say("£2.5m").endswith(Q[Step.BUYER_POSTCODE])
+
+
+def test_a_postcode_the_llm_missed_is_still_used(chat):
+    chat.say("I want to sell my home")
+    chat.say("Sarah")
+    question = "how long does it take to sell?"
+    reply = chat.say(f"GU5 7AQ. {question}", side_question=question)  # what qwen3.8-27b really returned
+    assert reply.startswith(f"[answer to: {question}]") and reply.endswith(Q[Step.PHONE])
+    chat.say("07700 900456")
+    chat.say("sarah@example.com")
+    assert len(chat.leads) == 1
+
+
+def test_a_postcode_inside_a_question_is_not_the_answer(buyer):
+    for answer in ("no", "resale", "400k"):
+        buyer.say(answer)
+    question = "Is your office at SW3 4RR open?"
+    assert buyer.say(question, side_question=question).endswith(Q[Step.BUYER_POSTCODE])
+    assert buyer.state["postcode"] is None
