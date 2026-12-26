@@ -9,6 +9,7 @@ langchain-google-genai>=4.0,<5
 # FAQ search
 chromadb>=1.1,<2
 onnxruntime>=1.20,<2  # runs the local embedding model without PyTorch
+tokenizers>=0.23,<1  # used by the embedding model; 1.x is not tested here
 rpds-py==0.30.0  # newer builds are blocked by Windows Smart App Control
 
 # Data, matching and config
