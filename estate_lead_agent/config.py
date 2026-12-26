@@ -14,7 +14,10 @@ class Settings:
     llm_model: str
     llm_api_key: str
     llm_base_url: str | None
-    llm_fallback_model: str | None  # comma-separated; "none" turns fallbacks off
+    llm_fallback_model: str | None  # comma-separated; "none" turns all fallbacks off
+    backup_provider: str | None  # a second provider, used when every model above fails
+    backup_model: str | None
+    backup_api_key: str
     embedding_provider: str
     embedding_model: str
     embedding_api_key: str
@@ -35,6 +38,9 @@ def load_settings() -> Settings:
         llm_api_key=env("LLM_API_KEY", "").strip(),
         llm_base_url=env("LLM_BASE_URL") or None,
         llm_fallback_model=env("LLM_FALLBACK_MODEL") or None,
+        backup_provider=env("BACKUP_LLM_PROVIDER", "").strip().lower() or None,
+        backup_model=env("BACKUP_LLM_MODEL", "").strip() or None,
+        backup_api_key=env("BACKUP_LLM_API_KEY", "").strip(),
         embedding_provider=env("EMBEDDING_PROVIDER", "local").strip().lower(),
         embedding_model=env("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2").strip(),
         embedding_api_key=env("EMBEDDING_API_KEY", "").strip(),

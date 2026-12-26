@@ -12,7 +12,7 @@ from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from .agents.assistant import SideQuestionAgent
-from .agents.llm import check_access, create_models
+from .agents.llm import check_access, check_backup, create_models
 from .agents.understanding import Reader
 from .config import Settings, load_settings
 from .flow.graph import INITIAL_STATE, build_graph
@@ -113,6 +113,7 @@ def create_service(settings: Settings | None = None) -> ChatService:
     settings = settings or load_settings()
     models = create_models(settings)
     check_access(settings)
+    check_backup(settings)
     properties = PropertyStore(settings.data_dir / "properties_for_buyers.csv")
     return ChatService(
         reader=Reader(models),
