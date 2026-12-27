@@ -510,3 +510,14 @@ def test_a_rejected_email_is_not_seen_by_the_llm_or_saved_in_the_chat(chat):
     assert "dana.smith" not in str(chat.reader.seen) + str(chat.state)
     assert "within 24 hours" in chat.say("dana.smith@gmail.com")
     assert chat.leads[0]["email"] == "dana.smith@gmail.com"
+
+
+def test_both_questions_are_answered_when_the_llm_keeps_only_one(chat):
+    reply = chat.say("Is Willow Cottage still available and how many bathrooms does it have?",
+                     side_question="How many bathrooms does Willow Cottage have?", property_query="Willow Cottage")
+    assert "[answer to: Is Willow Cottage still available? how many bathrooms does it have?]" in reply
+
+
+def test_a_single_question_keeps_the_llm_wording(buyer):
+    reply = buyer.say("no. what are its hours?", yes_no="no", side_question="What are the Chelsea branch hours?")
+    assert "[answer to: What are the Chelsea branch hours?]" in reply
