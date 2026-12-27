@@ -18,6 +18,10 @@ _UNITS = {"k": 1_000, "thousand": 1_000, "grand": 1_000, "m": 1_000_000, "mn": 1
 _WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
           "eight": 8, "nine": 9, "ten": 10}
 _WORD_DIGITS = "|".join(w for w in _WORDS if w != "a")
+# "3 bedrooms" and "two or three beds" are room counts, never part of the price.
+_COUNT = rf"(?:\d+|{_WORD_DIGITS})"
+_ROOMS = re.compile(rf"(?<![\w.]){_COUNT}(?:\s*(?:-|–|to|or|and)\s*{_COUNT})?[\s-]*"
+                    r"(?:bhk|beds?|bedrooms?|baths?|bathrooms?)\b")
 _AMOUNT = re.compile(
     r"(?<![\w.])(\d+(?:\.\d+)?)\s*(k|thousand|grand|millions?|mill?|mn|m|lakhs?|crores?)?(?![a-z\d])"
 )
@@ -51,7 +55,7 @@ def postcode_answer(text: str, asks_something: bool) -> str | None:
 
 def parse_budget(text: str) -> int | None:
     """Return a budget in pounds. For a range, return the upper figure."""
-    t = (text or "").lower()
+    t = _ROOMS.sub(" ", (text or "").lower())
     if re.search(r"[$€₹]|\b(dollars?|usd|euros?|eur|rupees?|inr|rs)\b|^\s*(minus|-)\s*£?\d", t):
         return None
     if re.search(r"\b(lakh|crore)s?\b", t) and not re.search(r"£|\bgbp\b|\bpounds?\b", t):

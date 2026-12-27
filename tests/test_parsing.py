@@ -21,6 +21,8 @@ from estate_lead_agent.flow.parsing import (
     ("£1M", 1_000_000), ("around 2 mil", 2_000_000), ("one million", 1_000_000), ("a million pounds", 1_000_000),
     ("half a million", 500_000), ("one and a half million", 1_500_000), ("one point two million", 1_200_000),
     ("1 to 1.5m", 1_500_000), ("£900k - £1.1m", 1_100_000), ("between 800,000 and 1,000,000", 1_000_000),
+    ("2m max, 3 bedrooms", 2_000_000), ("3 bed, 1.5m", 1_500_000), ("1m, 2 or 3 bedrooms", 1_000_000),
+    ("800k for a three-bedroom flat", 800_000), ("£1.2m, 4-5 beds and 2 bathrooms", 1_200_000), ("3 bedrooms", None),
     ("999,999", 999_999), ("1000000", 1_000_000), ("£1.5m+", 1_500_000), ("750 thousand", 750_000),
     ("900", None), ("three quarters of a million", 750_000), ("a quarter of a million", 250_000),
     ("5 lakh pounds", 500_000), ("£1 crore", 10_000_000), ("1 crore", None), ("₹5000000", None),
