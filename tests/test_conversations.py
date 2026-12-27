@@ -341,6 +341,31 @@ def test_same_name_home_is_still_asked_about_when_unclear(buyer, message):
     assert "Which one" in buyer.say(message, property_query="The Old Rectory")
 
 
+@pytest.fixture
+def unnamed(chat):
+    """A buyer who ignored the name question and has just been asked: specific property?"""
+    chat.say("hello")
+    assert chat.say("I want to buy a home", intent="buy") == Q[Step.SPECIFIC]
+    return chat
+
+
+def test_a_name_given_late_is_thanked_and_the_question_repeated(unnamed):
+    assert unnamed.say("Al", name="Al") == f"Thanks, Al.\n\n{Q[Step.SPECIFIC]}"
+    assert unnamed.state["name"] == "Al"
+
+
+def test_a_late_name_is_not_searched_as_a_property(unnamed):
+    unnamed.say("yes")
+    assert unnamed.say("Al", name="Al") == f"Thanks, Al.\n\n{Q[Step.WHICH_PROPERTY]}"
+
+
+def test_an_area_is_not_taken_as_a_late_name(unnamed):
+    for answer in ("no", "resale", "400k"):
+        unnamed.say(answer)
+    assert "I search by full postcode" in unnamed.say("Chelsea", name="Chelsea")
+    assert unnamed.state["name"] is None
+
+
 def test_switch_from_buying_to_selling_keeps_name_but_not_postcode(buyer):
     for answer in ("no", "resale", "400k"):
         buyer.say(answer)

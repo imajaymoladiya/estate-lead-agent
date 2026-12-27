@@ -217,8 +217,14 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         name = clean_name(u.name)
         if name and name.replace(" ", "").upper() not in typed:
             name = None
+        # A name given after the bot moved on. "Chelsea" is then more likely to be a place.
+        late_name = bool(name) and not state["name"] and state["name_asked"] and step != Step.NAME
+        if late_name and properties.in_area(name):
+            name, late_name = None, False
         if name and (not state["name"] or re.search(r"\bname\b", state["message"], re.I)):
             new["name"] = name
+            if late_name:
+                new["lead_saved"] = False  # the sales team should get the name too
 
         wish = clean_wish(u.wish)
         if wish and (u.intent == "sell" or wish.lower() not in state["message"].lower()):
@@ -269,7 +275,7 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             # Giving search details instead of a property means they want a general search.
             if u.yes_no == "no" or u.declined or u.listing_category or budget or postcode or describes_home:
                 new.update(specific=False, property_query=None, candidates=[])
-            elif not journey_info and not is_filler(state["message"]):
+            elif not journey_info and not is_filler(state["message"]) and not late_name:
                 new["property_query"] = state["message"]
 
         if step == Step.NAME and not name and not u.side_question:
@@ -286,7 +292,9 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         # Repeating a known detail ("sell" again) is not progress, so an invalid answer still gets explained.
         progress = any(current(key) != state[key] for key in
                        ("intent", "category", "specific", "property_query", "budget", "postcode"))
-        if step in answered and not answered[step] and not u.side_question and not progress:
+        if late_name and not progress and not answered.get(step):
+            new["replies"] = [f"Thanks, {name}.", *new.get("replies", [])]
+        elif step in answered and not answered[step] and not u.side_question and not progress:
             new["failed_step"] = step.value
         return new
 
