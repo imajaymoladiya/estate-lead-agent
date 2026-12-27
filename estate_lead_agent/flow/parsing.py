@@ -25,6 +25,11 @@ _ROOMS = re.compile(rf"(?<![\w.]){_COUNT}(?:\s*(?:-|–|to|or|and)\s*{_COUNT})?[
 _AMOUNT = re.compile(
     r"(?<![\w.])(\d+(?:\.\d+)?)\s*(k|thousand|grand|millions?|mill?|mn|m|lakhs?|crores?)?(?![a-z\d])"
 )
+_TEENS = {"eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+          "seventeen": 17, "eighteen": 18, "nineteen": 19}
+_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90}
+_TENS_WORDS = re.compile(rf"\b({'|'.join(_TENS)})(?:[ -]([1-9])\b)?")
+_HUNDREDS = re.compile(r"\b(a|\d{1,2}) hundred\b(?:(?: and)? (\d{1,2})\b(?! hundred))?")
 MIN_BUDGET = 10_000  # smaller figures such as "900" are ambiguous, so we ask again
 
 
@@ -53,6 +58,14 @@ def postcode_answer(text: str, asks_something: bool) -> str | None:
     return None
 
 
+def _number_words(t: str) -> str:
+    """Write number words as digits: "nine hundred and fifty thousand" becomes "950 thousand"."""
+    t = re.sub(rf"\b(?:{_WORD_DIGITS})\b", lambda m: str(_WORDS[m[0]]), t)
+    t = re.sub(rf"\b(?:{'|'.join(_TEENS)})\b", lambda m: str(_TEENS[m[0]]), t)
+    t = _TENS_WORDS.sub(lambda m: str(_TENS[m[1]] + int(m[2] or 0)), t)
+    return _HUNDREDS.sub(lambda m: str((1 if m[1] == "a" else int(m[1])) * 100 + int(m[2] or 0)), t)
+
+
 def parse_budget(text: str) -> int | None:
     """Return a budget in pounds. For a range, return the upper figure."""
     t = _ROOMS.sub(" ", (text or "").lower())
@@ -65,11 +78,13 @@ def parse_budget(text: str) -> int | None:
     t = re.sub(r"\b\d{1,3}(?:\.\d{3}){2,}\b", lambda m: m[0].replace(".", ""), t)
     t = re.sub(r"\b(?:three|3)[- ]quarters? of a (?=million|mil\b)", "0.75 ", t)
     t = re.sub(r"\b(?:a )?quarter of a (?=million|mil\b)", "0.25 ", t)
-    t = re.sub(rf"\b(?:{_WORD_DIGITS})\b", lambda m: str(_WORDS[m[0]]), t)
+    t = _number_words(t)
     t = re.sub(r"\ba(?= (?:million|mil)\b)", "1", t)
     t = re.sub(r"(\d+) and a half (?=million|mil)", r"\1.5 ", t)
     t = re.sub(r"(\d+) million and a half", r"\1.5 million", t)
-    t = re.sub(r"(?<=\d) point (?=\d)", ".", t)
+    t = re.sub(r"(?<=\d) point (\d(?: \d)*)", lambda m: "." + m[1].replace(" ", ""), t)
+    # "1 million 200 thousand" is one figure, unlike "1 million or 900 thousand".
+    t = re.sub(r"\b(\d+) million (\d{1,3}) ?(?:thousand|k)\b", lambda m: str(int(m[1]) * 1_000_000 + int(m[2]) * 1_000), t)
     t = re.sub(r"\b(?:a )?half (?:a |1 )?(?:million|mil)\b", "0.5 million", t)
 
     amounts = [(float(n), _UNITS.get(unit)) for n, unit in _AMOUNT.findall(t)]

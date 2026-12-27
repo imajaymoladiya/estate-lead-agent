@@ -27,6 +27,11 @@ from estate_lead_agent.flow.parsing import (
     ("900", None), ("three quarters of a million", 750_000), ("a quarter of a million", 250_000),
     ("5 lakh pounds", 500_000), ("£1 crore", 10_000_000), ("1 crore", None), ("₹5000000", None),
     ("50 lakh rupees", None), ("$2m", None), ("2m euros", None), ("-£5m", None), ("lots", None), ("", None),
+    ("twelve million", 12_000_000), ("nine hundred thousand", 900_000), ("five hundred k", 500_000),
+    ("fifteen hundred thousand", 1_500_000), ("nine hundred and fifty thousand", 950_000), ("a hundred thousand", 100_000),
+    ("seventy-five thousand", 75_000), ("one point two five million", 1_250_000), ("9 hundred thousand", 900_000),
+    ("one million two hundred thousand", 1_200_000), ("one million or nine hundred thousand", 1_000_000),
+    ("four to five hundred thousand", 500_000), ("twenty five million", 25_000_000), ("twelve", None),
 ])
 def test_budget(text, expected):
     assert parse_budget(text) == expected
