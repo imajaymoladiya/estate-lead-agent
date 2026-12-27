@@ -4,7 +4,7 @@ from langchain_core.messages import AIMessage
 
 from estate_lead_agent.agents.assistant import SideQuestionAgent, is_grounded, split_question
 from estate_lead_agent.agents.understanding import Reader, Understanding
-from estate_lead_agent.messages import NOT_IN_DATA, PARTLY_IN_DATA, Step
+from estate_lead_agent.messages import MORE_DETAIL, NOT_IN_DATA, PARTLY_IN_DATA, Step
 from estate_lead_agent.stores.faq import FaqHit
 
 FEE = "Our standard sole-agency fee is 1.5% of the agreed sale price plus VAT."
@@ -138,7 +138,7 @@ def test_the_known_part_of_a_two_part_question_is_answered(properties, replies):
 def test_a_needless_marker_does_not_discard_a_complete_answer(properties):
     # gpt-oss-120b adds NOT_IN_DATA even after answering a single question in full.
     reply = ask(properties, call(), AIMessage("We charge 1.5% plus VAT. NOT_IN_DATA"))
-    assert reply == f"We charge 1.5% plus VAT. {PARTLY_IN_DATA}"
+    assert reply == f"We charge 1.5% plus VAT. {MORE_DETAIL}"
     assert ask(properties, call(), AIMessage("We charge 9% plus VAT. NOT_IN_DATA")) == NOT_IN_DATA
 
 
