@@ -135,6 +135,13 @@ def test_the_known_part_of_a_two_part_question_is_answered(properties, replies):
     assert agent.answer(TWO_PARTS, []) == f"We charge 1.5% plus VAT. {PARTLY_IN_DATA}"
 
 
+def test_a_needless_marker_does_not_discard_a_complete_answer(properties):
+    # gpt-oss-120b adds NOT_IN_DATA even after answering a single question in full.
+    reply = ask(properties, call(), AIMessage("We charge 1.5% plus VAT. NOT_IN_DATA"))
+    assert reply == f"We charge 1.5% plus VAT. {PARTLY_IN_DATA}"
+    assert ask(properties, call(), AIMessage("We charge 9% plus VAT. NOT_IN_DATA")) == NOT_IN_DATA
+
+
 def test_a_partial_answer_with_an_invented_figure_is_not_used(properties):
     model = FakeModel(call(), AIMessage("We charge 9% plus VAT. NOT_IN_DATA"),
                       call(), AIMessage("NOT_IN_DATA"), call(), AIMessage("NOT_IN_DATA"))
