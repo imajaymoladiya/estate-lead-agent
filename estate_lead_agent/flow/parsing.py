@@ -94,7 +94,8 @@ def parse_phone(text: str) -> str | None:
             return "+" + digits
         else:
             return None
-    is_uk = re.fullmatch(r"0[12378]\d{8,9}", digits)
+    # Some landlines have 10 digits, but numbers starting 07 always have 11.
+    is_uk = re.fullmatch(r"0(?:[1238]\d{8,9}|7\d{9})", digits)
     return digits if is_uk and len(set(digits)) > 2 else None
 
 
