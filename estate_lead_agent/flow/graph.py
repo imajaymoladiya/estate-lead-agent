@@ -14,7 +14,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .. import messages as msg
-from ..agents.assistant import SideQuestionAgent
+from ..agents.assistant import SideQuestionAgent, split_question
 from ..agents.understanding import Reader, Understanding
 from ..messages import QUESTIONS, RETRIES, Step
 from ..stores.data import NEW_BUILD, RESALE, Property, PropertyStore
@@ -159,6 +159,10 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
             u.property_query = None
         if state["intent"] and not u.intent:  # a change of mind the LLM missed
             u.intent = stated_intent(state["message"])
+        if u.side_question:  # models sometimes keep only one of the questions in a message
+            asked = split_question(state["message"])
+            if len(asked) > len(split_question(u.side_question)):
+                u.side_question = " ".join(asked)
         if wants_both(state):
             u.intent = None  # let the visitor choose which journey comes first
         return {"read": u.model_dump(), "replies": [], "failed_step": None, "done": False}
