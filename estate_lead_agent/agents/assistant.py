@@ -6,7 +6,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 
-from ..messages import NOT_IN_DATA, OFFICE_NUMBER, PARTLY_IN_DATA
+from ..messages import MORE_DETAIL, NOT_IN_DATA, OFFICE_NUMBER, PARTLY_IN_DATA
 from ..stores.data import NEW_BUILD, RESALE, PropertyStore
 from ..stores.faq import FaqStore
 
@@ -156,7 +156,8 @@ class SideQuestionAgent:
                     several = whole or len(split_question(question)) > 1
                     known = _known_part(text) if several or "NOT_IN_DATA" in text else ""
                     if known and is_grounded(known, "\n".join(evidence)):
-                        return _combine([known, NOT_IN_DATA])
+                        # After a single question nothing may be missing, so the bot doesn't claim that it is.
+                        return _combine([known, NOT_IN_DATA]) if several else f"{known} {MORE_DETAIL}"
                     in_listings = _ASKS_PRICE_RANGE.search(question) or _ASKS_TYPES.search(question)
                     return self._properties.summary() if in_listings else NOT_IN_DATA
                 if _ASKS_PRICE_RANGE.search(question) and "£" not in text:  # "a wide range of prices"

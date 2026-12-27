@@ -76,6 +76,7 @@ OFF_TOPIC = (
 )
 NOT_IN_DATA = f"Sorry, I don't have that information. Please call our office on {OFFICE_NUMBER} and the team can help."
 PARTLY_IN_DATA = f"I don't have the rest of that information, but our office can help on {OFFICE_NUMBER}."
+MORE_DETAIL = f"If you need more detail, our office can help on {OFFICE_NUMBER}."
 
 _CLOSING = f"You can reach our office on {OFFICE_NUMBER}. Goodbye."
 CLOSINGS = {
