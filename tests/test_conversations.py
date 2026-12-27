@@ -322,6 +322,25 @@ def test_choosing_between_same_name_homes_by_street(buyer):
     assert "£4,255,000" in buyer.say("the one on Markham Square", property_query="The Old Rectory")
 
 
+@pytest.mark.parametrize("message, price", [
+    ("The Old Rectory, Sheen Road, TW9 5FL", "£1,490,000"), ("The Old Rectory in Richmond", "£1,490,000"),
+    ("The Old Rectory, Markham Square", "£4,255,000"), ("the old rectory sw109rr", "£4,255,000"),
+])
+def test_same_name_home_with_its_address_is_not_asked_about_again(buyer, message, price):
+    reply = buyer.say(message, property_query="The Old Rectory")
+    assert price in reply and "Which one" not in reply
+
+
+def test_address_given_before_the_name_is_remembered(chat):
+    chat.say("I want to buy The Old Rectory on Sheen Road", intent="buy", property_query="The Old Rectory")
+    assert "£1,490,000" in chat.say("Kim")
+
+
+@pytest.mark.parametrize("message", ["The Old Rectory", "The Old Rectory on Kings Road"])
+def test_same_name_home_is_still_asked_about_when_unclear(buyer, message):
+    assert "Which one" in buyer.say(message, property_query="The Old Rectory")
+
+
 def test_switch_from_buying_to_selling_keeps_name_but_not_postcode(buyer):
     for answer in ("no", "resale", "400k"):
         buyer.say(answer)
