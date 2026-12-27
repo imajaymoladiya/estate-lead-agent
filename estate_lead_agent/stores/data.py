@@ -117,6 +117,17 @@ class PropertyStore:
         names = {p.property_name for p in self.all if f" {' '.join(_tokens(p.property_name))} " in text}
         return max(names, key=len, default=None)
 
+    def at_place(self, message: str, options: list[Property]) -> list[Property]:
+        """The one option whose street, town or postcode is written in a message. Empty if none, or several."""
+        text = f" {' '.join(_tokens(message))} "
+        found = []
+        for p in options:
+            street = [part for part in p.address.split(",") if part.strip() != p.property_name]
+            places = [*street, p.town, p.postcode, p.postcode.replace(" ", ""), p.postcode.split()[0]]
+            if any(f" {' '.join(_tokens(place))} " in text for place in places):
+                found.append(p)
+        return found if len(found) == 1 else []
+
     def closest(self, message: str, options: list[Property]) -> list[Property]:
         """The one option that shares the most words with a message, such as 'the one on Hill Road'."""
         words = set(_tokens(message)) - _STOPWORDS

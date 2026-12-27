@@ -133,6 +133,9 @@ def build_graph(reader: Reader, assistant: SideQuestionAgent, properties: Proper
         named = properties.named_in(state["message"]) if step in _CHOOSING_STEPS else None
         if named and (u.property_query or not u.side_question):
             u.property_query = named  # cleaner than an LLM copy such as "Willow Cottage garden"
+            same_name = [p for p in properties.all if p.property_name == named]
+            if len(same_name) > 1 and (one := properties.at_place(state["message"], same_name)):
+                u.property_query = one[0].label  # the visitor already said which one
             if not u.side_question and re.search(r"\b(does|has|have|how|what|which|when)\b.*\?", state["message"], re.I):
                 u.side_question = state["message"]
         # In the middle of a journey, asking about a listing is a side question. Models often read it as
