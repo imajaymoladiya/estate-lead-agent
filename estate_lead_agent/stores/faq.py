@@ -1,12 +1,34 @@
 """FAQ retrieval (RAG): embeds faq.csv into Chroma and searches it by meaning."""
 import csv
 import hashlib
+import sys
+import types
 from dataclasses import dataclass
 
-import chromadb
 from langchain_core.embeddings import Embeddings
 
 from ..config import Settings
+
+
+def _import_chromadb():
+    """Import Chroma, even where Windows Smart App Control blocks the gRPC library.
+
+    Chroma needs gRPC only to export its own tracing, which this project doesn't use. If it can't
+    load, an empty exporter takes its place, so the bot still starts.
+    """
+    exporter = "opentelemetry.exporter.otlp.proto.grpc.trace_exporter"
+    try:
+        __import__(exporter)
+    except ImportError:
+        stub = types.ModuleType(exporter)
+        stub.OTLPSpanExporter = type("OTLPSpanExporter", (), {"__init__": lambda self, *args, **kwargs: None})
+        sys.modules[exporter] = stub
+    import chromadb
+
+    return chromadb
+
+
+chromadb = _import_chromadb()
 
 
 @dataclass(frozen=True)
