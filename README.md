@@ -24,7 +24,7 @@ Put your key in `.env`:
 | `LLM_PROVIDER` | `gemini`, `openai`, `groq` | Yes |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | Yes |
 | `LLM_API_KEY` | your key | Yes |
-| `LLM_BASE_URL` | custom endpoint | No |
+| `LLM_BASE_URL` | custom endpoint, not used with `gemini` | No |
 | `LLM_FALLBACK_MODEL` | comma-separated models of the same provider | No |
 | `BACKUP_LLM_PROVIDER`, `BACKUP_LLM_MODEL`, `BACKUP_LLM_API_KEY` | `groq`, `openai/gpt-oss-120b,openai/gpt-oss-20b`, its key | No, but recommended: a second provider, used only when every model above fails. Its models are tried in order |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | `local`, `sentence-transformers/all-MiniLM-L6-v2` | No |
