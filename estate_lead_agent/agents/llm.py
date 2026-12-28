@@ -45,7 +45,8 @@ def _create(settings: Settings, model: str, max_retries: int) -> BaseChatModel:
     if provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        return ChatGoogleGenerativeAI(**common)
+        # Its max_retries counts every attempt, including the first one.
+        return ChatGoogleGenerativeAI(**{**common, "max_retries": max_retries + 1})
     if provider in _OPENAI_COMPATIBLE:
         from langchain_openai import ChatOpenAI
 
@@ -55,22 +56,26 @@ def _create(settings: Settings, model: str, max_retries: int) -> BaseChatModel:
     raise ConfigError(f"Unknown LLM_PROVIDER '{provider}'")
 
 
-def _backup(settings: Settings) -> Settings | None:
-    """The same settings pointed at the second provider, if one is configured."""
-    if settings.llm_fallback_model == "none" or not (settings.backup_provider and settings.backup_model):
-        return None
-    return dataclasses.replace(settings, llm_provider=settings.backup_provider, llm_model=settings.backup_model,
-                               llm_api_key=settings.backup_api_key, llm_base_url=None, backup_provider=None)
+def _names(models: str | None) -> list[str]:
+    """Split a comma-separated list of model names."""
+    return [name.strip() for name in (models or "").split(",") if name.strip() not in ("", "none")]
+
+
+def _backups(settings: Settings) -> list[Settings]:
+    """The same settings pointed at each model of the second provider, if one is configured."""
+    if settings.llm_fallback_model == "none" or not settings.backup_provider:
+        return []
+    return [dataclasses.replace(settings, llm_provider=settings.backup_provider, llm_model=name,
+                                llm_api_key=settings.backup_api_key, llm_base_url=None, backup_provider=None)
+            for name in _names(settings.backup_model)]
 
 
 def create_models(settings: Settings) -> list[BaseChatModel]:
     """The main model, its fallbacks, then the second provider: tried in order after an error or rate limit."""
     fallbacks = settings.llm_fallback_model or _DEFAULT_FALLBACKS.get(settings.llm_provider, "")
-    names = [settings.llm_model, *(n.strip() for n in fallbacks.split(",") if n.strip() not in ("", "none"))]
+    names = [settings.llm_model, *_names(fallbacks)]
     chain = [(settings, name) for name in dict.fromkeys(names)]
-    backup = _backup(settings)
-    if backup:
-        chain.append((backup, backup.llm_model))
+    chain += [(backup, backup.llm_model) for backup in _backups(settings)]
     # Switching model is faster than waiting, so only the last one retries.
     last = len(chain) - 1
     return [_create(source, name, max_retries=2 if i == last else 0) for i, (source, name) in enumerate(chain)]
@@ -116,8 +121,7 @@ def check_access(settings: Settings) -> None:
 
 def check_backup(settings: Settings) -> None:
     """A wrong backup setting is reported, but doesn't stop a bot whose main model works."""
-    backup = _backup(settings)
-    if backup:
+    for backup in _backups(settings):
         try:
             check_access(backup)
         except ConfigError as error:

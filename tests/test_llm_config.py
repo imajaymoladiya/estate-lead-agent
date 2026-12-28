@@ -80,7 +80,16 @@ def test_backup_provider_comes_last_and_uses_its_own_key():
     assert [type(m).__name__ for m in models] == ["ChatGroq"] * 3 + ["ChatGoogleGenerativeAI"]
     assert models[-1].google_api_key.get_secret_value() == "g"
     assert models[0].groq_api_key.get_secret_value() == "k"
-    assert [m.max_retries for m in models] == [0, 0, 0, 2]
+    assert [m.max_retries for m in models] == [0, 0, 0, 3]  # Gemini counts the first attempt too
+
+
+def test_gemini_main_with_two_groq_backups():
+    models = create_models(dataclasses.replace(settings("gemini", "gemini-x"), backup_provider="groq",
+                                               backup_model="model-a, model-b", backup_api_key="g"))
+    assert [type(m).__name__ for m in models] == ["ChatGoogleGenerativeAI", "ChatGroq", "ChatGroq"]
+    assert [m.model_name for m in models[1:]] == ["model-a", "model-b"]
+    assert models[1].groq_api_key.get_secret_value() == "g"
+    assert [m.max_retries for m in models] == [1, 0, 2]  # Gemini gives up after one try, so Groq answers quickly
 
 
 def test_none_turns_every_fallback_off():

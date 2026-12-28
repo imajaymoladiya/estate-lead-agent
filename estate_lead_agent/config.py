@@ -16,7 +16,7 @@ class Settings:
     llm_base_url: str | None
     llm_fallback_model: str | None  # comma-separated; "none" turns all fallbacks off
     backup_provider: str | None  # a second provider, used when every model above fails
-    backup_model: str | None
+    backup_model: str | None  # comma-separated, tried in order
     backup_api_key: str
     embedding_provider: str
     embedding_model: str
@@ -33,8 +33,8 @@ def load_settings() -> Settings:
     load_dotenv(ROOT / ".env" if (ROOT / ".env").exists() else find_dotenv())
     env = os.environ.get
     return Settings(
-        llm_provider=env("LLM_PROVIDER", "groq").strip().lower(),
-        llm_model=env("LLM_MODEL", "openai/gpt-oss-120b").strip(),
+        llm_provider=env("LLM_PROVIDER", "gemini").strip().lower(),
+        llm_model=env("LLM_MODEL", "gemini-3.5-flash-lite").strip(),
         llm_api_key=env("LLM_API_KEY", "").strip(),
         llm_base_url=env("LLM_BASE_URL") or None,
         llm_fallback_model=env("LLM_FALLBACK_MODEL") or None,
