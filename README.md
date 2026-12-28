@@ -4,7 +4,7 @@ An AI agent that chats with visitors of **Ashcombe & Rowe Estates** (a fictional
 
 **The main idea: the LLM understands language, and Python makes every decision.** The LLM never decides who qualifies, so nobody can talk it out of the rules.
 
-Developed and tested with **Groq** and **`openai/gpt-oss-120b`**, with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` as fallbacks. **Gemini** `gemini-3.5-flash-lite` is tested as an optional second provider. OpenAI, OpenRouter, Cerebras, Mistral and Ollama can be selected through `.env`, but I have not run those.
+Developed and tested with **Google Gemini** and **`gemini-3.5-flash-lite`** as the main model. **Groq** `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`, take over if Gemini fails or reaches its rate limit. OpenAI, OpenRouter, Cerebras, Mistral and Ollama can be selected through `.env`, but I have not run those.
 
 ## Setup
 
@@ -21,12 +21,12 @@ Put your key in `.env`:
 
 | Variable | Example | Needed |
 |---|---|---|
-| `LLM_PROVIDER` | `groq`, `openai`, `gemini` | Yes |
-| `LLM_MODEL` | `openai/gpt-oss-120b` | Yes |
+| `LLM_PROVIDER` | `gemini`, `openai`, `groq` | Yes |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Yes |
 | `LLM_API_KEY` | your key | Yes |
 | `LLM_BASE_URL` | custom endpoint | No |
 | `LLM_FALLBACK_MODEL` | comma-separated models of the same provider | No |
-| `BACKUP_LLM_PROVIDER`, `BACKUP_LLM_MODEL`, `BACKUP_LLM_API_KEY` | `gemini`, `gemini-3.5-flash-lite`, its key | No: a second provider, used only when every model above fails |
+| `BACKUP_LLM_PROVIDER`, `BACKUP_LLM_MODEL`, `BACKUP_LLM_API_KEY` | `groq`, `openai/gpt-oss-120b,openai/gpt-oss-20b`, its key | No, but recommended: a second provider, used only when every model above fails. Its models are tried in order |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | `local`, `sentence-transformers/all-MiniLM-L6-v2` | No |
 | `EMBEDDING_API_KEY` | only for `openai` or `gemini` embeddings | No |
 
@@ -120,7 +120,8 @@ transcripts/            sample conversations
 - **Answers are checked against their source.** If a generated answer contains any figure that is not in the tool results, it is discarded. The matching FAQ is quoted instead, or the office number is given.
 - **Two-part questions keep the part we can answer.** If the whole message gets no answer, each part is asked separately. The office number is given for the rest.
 - **Values must have been typed.** A postcode, budget or name from the LLM is ignored if it is not in the visitor's message.
-- **Few LLM calls.** Clear answers ("no", "£1.5m", "SW3 3RB") are read by Python. This is faster and saves quota: Groq's free tier allowed my account 100 requests a day per model.
+- **Few LLM calls.** Clear answers ("no", "£1.5m", "SW3 3RB") are read by Python. This is faster and saves quota.
+- **Gemini first, Groq as backup.** Gemini read the tricky messages better, and Groq's free tier allowed my account only 100 requests a day per model. Gemini is tried once with no retry, so a visitor doesn't wait long before Groq answers.
 - **ONNX instead of PyTorch** for the same MiniLM model, for a much smaller install. PyTorch was also blocked by Windows Smart App Control on my machine, which is why `rpds-py` is pinned too.
 
 ## Assumptions
