@@ -73,6 +73,21 @@ def test_property_tool(properties):
     assert "£6,960,000" in reply
 
 
+@pytest.mark.parametrize("question, expected", [
+    ("What is the price of Apartment 5, Aldermoor Place?",
+     "Apartment 5, Aldermoor Place is priced at £2,860,000 and is currently under offer."),
+    ("How many bathrooms does it have?", "Apartment 5, Aldermoor Place has 4 bathrooms and is currently under offer."),
+    ("Is Apartment 5, Aldermoor Place still available?", "Apartment 5, Aldermoor Place is currently under offer."),
+    ("How much is the council tax for Apartment 5, Aldermoor Place?", NOT_IN_DATA),
+    ("Has the price of Apartment 5, Aldermoor Place been reduced?", NOT_IN_DATA),
+    ("Does Apartment 5, Aldermoor Place allow pets?", NOT_IN_DATA),
+])
+def test_listing_facts_are_given_when_the_model_gives_up(properties, question, expected):
+    # Gemini sometimes says NOT_IN_DATA with the listing in front of it.
+    model = FakeModel(call("lookup_property", name_or_address="Apartment 5, Aldermoor Place"), AIMessage("NOT_IN_DATA"))
+    assert SideQuestionAgent([model], FakeFaq(), properties).answer(question, []) == expected
+
+
 def test_available_homes_tool(properties):
     reply = ask(properties, call("available_homes"), AIMessage("We have cottages, terraced houses and apartments."))
     assert "cottages" in reply
